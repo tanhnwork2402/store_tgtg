@@ -1,0 +1,21 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080
+  },
+  "database": {
+    "host": "localhost",
+    "port": 5432,
+    "name": "mydb",
+    "sslmode": "disable",
+    "owner_user": "admin",
+    "owner_password": "Admin@123",
+    "app_user": "tgtg_app",
+    "app_password": "TgtgApp@123"
+  },
+  "bootstrap": {
+    "admin_username": "admin",
+    "admin_password": "Admin@123",
+    "admin_full_name": "Quản trị hệ thống"
+  }
+}

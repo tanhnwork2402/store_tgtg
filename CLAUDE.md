@@ -45,7 +45,17 @@ docs/       yeu-cau.md, database.dbml
 6. Thống kê doanh thu/số lượng theo tháng, quý, năm, loại hàng, chi nhánh/trung tâm + xuất Excel, PDF, in.
 7. Nhật ký hệ thống, thùng rác/khôi phục, sao lưu, đóng gói .exe.
 
-## Lệnh thường dùng (cập nhật khi dự án có)
-- Backend: `cd backend && go run ./cmd/server`
+## Quyết định đã chốt (giai đoạn 1)
+- Schema làm dần: chức năng nào tới đâu thì tạo bảng tới đó (mỗi giai đoạn thêm file migration mới, không sửa file đã chạy).
+- 2 tài khoản Postgres: `owner_user` (chạy migration, tạo user, cấp quyền lúc khởi động) và `app_user` = `tgtg_app` (ứng dụng dùng khi chạy, chỉ SELECT/INSERT/UPDATE, không DELETE/TRUNCATE; `audit_logs` chỉ INSERT). Quyền cấp lại mỗi lần khởi động (`db.GrantAppPrivileges`); bảng chỉ-INSERT mới phải thêm vào `appendOnlyTables`.
+- Admin gốc tạo lúc khởi động nếu chưa có, mật khẩu lấy từ `bootstrap.admin_password` trong config.json, `must_change_password = true`.
+- Bảng mới trong migration: gọi `SELECT attach_standard_triggers('ten_bang');` (chặn DELETE/TRUNCATE, tự cập nhật updated_at/updated_by, ghi audit_logs).
+- GORM: ghi qua `db.WithTx(ctx, gdb, userID, fn)`; danh sách dùng `Scopes(db.NotDeleted)`; xoá mềm `db.SoftDelete` / khôi phục `db.Restore`; cập nhật cột có thể là false/0/"" thì dùng `Updates(map[string]any{...})`.
+- Node.js 24.x cho frontend.
+
+## Lệnh thường dùng
+- Cấu hình: sao chép `backend/config.example.json` thành `backend/config.json` (file này bị .gitignore).
+- Backend: `cd backend && go run ./cmd/server` → http://127.0.0.1:8080/api/health
+- Test: `cd backend && TGTG_TEST_DB_OWNER_USER=admin TGTG_TEST_DB_OWNER_PASSWORD='Admin@123' go test ./...` (test tích hợp tạo lại CSDL `tgtg_test` + user `tgtg_app_test`; không đặt biến thì bỏ qua test tích hợp)
 - Frontend: `cd frontend && npm run dev`
 - Build exe: (bổ sung sau)

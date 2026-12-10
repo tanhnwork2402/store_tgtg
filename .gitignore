@@ -1,0 +1,18 @@
+# Cấu hình chứa mật khẩu - KHÔNG đưa lên git (dùng config.example.json làm mẫu)
+config.json
+backend/config.json
+
+# Build
+/dist/
+backend/bin/
+*.exe
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
