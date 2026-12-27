@@ -25,6 +25,8 @@ type Config struct {
 type ServerConfig struct {
 	Host string `json:"host"` // 127.0.0.1 = chỉ máy này truy cập được
 	Port int    `json:"port"`
+	// SecureCookie: bật cờ Secure cho cookie đăng nhập. Chỉ bật khi chạy HTTPS (mặc định HTTP nội bộ => false).
+	SecureCookie bool `json:"secure_cookie"`
 }
 
 // DatabaseConfig dùng 2 tài khoản Postgres:

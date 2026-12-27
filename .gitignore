@@ -16,3 +16,6 @@ frontend/dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Ảnh mẫu giấy có họ tên, số điện thoại thật - giữ trên máy, không đưa lên git
+docs/mau-bao-cao/

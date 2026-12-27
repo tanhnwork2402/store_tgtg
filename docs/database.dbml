@@ -18,7 +18,8 @@
 //  - Phiếu bán: dùng status (COMPLETED / CANCELLED), không có xoá.
 //  - Bảng nhật ký (audit_logs, login_history, ...): chỉ INSERT.
 //  - Mã (code, order_no) UNIQUE VĨNH VIỄN, kể cả bản đã xoá -> tra lịch sử
-//    không bị nhầm (mã địa điểm nằm trong số phiếu). Muốn dùng lại thì khôi phục.
+//    không bị nhầm. Riêng mã địa điểm: chỉ không trùng với đơn vị chưa xoá
+//    (chốt 2026-12-10, số phiếu đã lập lưu nguyên chuỗi nên không bị ảnh hưởng).
 //  - Tên (units.name, relationship_types.name) và username: UNIQUE dạng
 //    partial index WHERE is_deleted = false.
 // =====================================================================
@@ -124,7 +125,7 @@ Table roles {
   code        varchar(50)  [not null, unique, note: 'ADMIN, CAN_BO, CHIEN_SI, ...']
   name        varchar(100) [not null, note: 'Quản trị viên, Cán bộ, Chiến sĩ']
   description text
-  is_system   boolean [not null, default: false, note: 'Vai trò mặc định - không được xoá/ẩn']
+  is_system   boolean [not null, default: false, note: 'Vai trò mặc định - không được xoá/ẩn/đổi mã (trigger). Vai trò ADMIN không bị thu hồi quyền']
   is_active   boolean [not null, default: true]
   created_at  timestamptz [not null, default: `now()`]
   created_by  bigint [ref: > users.id]
@@ -138,7 +139,7 @@ Table roles {
 
 Table permissions {
   id          bigint [pk, increment]
-  code        varchar(100) [not null, unique, note: 'Dạng module.hanh_dong: order.create, order.view, order.update, order.cancel, product.manage, product.price_update, report.view, report.export, supplier.manage, location.manage, user.manage, role.manage, audit.view']
+  code        varchar(100) [not null, unique, note: 'Dạng module.hanh_dong: order.create, order.view, order.update, order.cancel, product.manage, product.price_update, report.view, report.export, supplier.manage, location.manage, relationship.manage, user.manage, role.manage, audit.view. Quyền mới thêm bằng migration; vai trò ADMIN tự được cấp mọi quyền lúc khởi động']
   module      varchar(50)  [not null, note: 'Nhóm hiển thị trên màn hình phân quyền: Phiếu bán, Hàng hoá, Báo cáo...']
   name        varchar(150) [not null, note: 'Tên tiếng Việt: Tạo phiếu bán, Đổi giá...']
   description text
@@ -197,12 +198,13 @@ Table user_permission_overrides {
 Table user_sessions {
   id                 bigint [pk, increment]
   user_id            bigint [not null, ref: > users.id]
-  refresh_token_hash varchar(255) [not null, unique, note: 'Chỉ lưu hash của refresh token']
+  token_hash         varchar(64) [not null, unique, note: 'SHA-256 (hex) của token phiên. Token gốc chỉ nằm trong cookie HttpOnly của trình duyệt']
   ip_address         inet
   user_agent         varchar(500)
   created_at         timestamptz [not null, default: `now()`]
-  expires_at         timestamptz [not null]
-  revoked_at         timestamptz [note: 'Đăng xuất / admin buộc đăng xuất']
+  last_seen_at       timestamptz [not null, default: `now()`, note: 'Lần hoạt động gần nhất - dùng tính hết hạn do không thao tác']
+  expires_at         timestamptz [not null, note: 'Hết hạn tuyệt đối của phiên']
+  revoked_at         timestamptz [note: 'Đăng xuất / đổi mật khẩu / admin buộc đăng xuất']
 
   indexes {
     user_id
@@ -245,7 +247,7 @@ Table password_reset_requests {
 
 Table locations {
   id         bigint [pk, increment]
-  code       varchar(20)  [not null, unique, note: 'Dùng trong số phiếu: TT01, CN01...']
+  code       varchar(20)  [not null, note: 'Dùng trong số phiếu. Nhập tự do, không trùng: UNIQUE INDEX lower(code) WHERE is_deleted = false (mã của đơn vị đã xoá được dùng lại; khôi phục mà trùng mã thì phải đổi mã trước). Sửa được: phiếu cũ giữ nguyên số phiếu đã lưu']
   name       varchar(150) [not null]
   type       location_type [not null]
   parent_id  bigint [ref: > locations.id, note: 'Chi nhánh thuộc trung tâm nào (NULL với trung tâm)']
@@ -260,16 +262,17 @@ Table locations {
   deleted_at timestamptz
   deleted_by bigint [ref: > users.id]
   delete_reason varchar(255)
-  Note: 'Địa điểm: trung tâm + chi nhánh (cấu trúc cây, mở rộng nhiều cấp được).'
+  Note: 'Địa điểm: trung tâm + chi nhánh (cấu trúc cây, mở rộng nhiều cấp được). Không seed sẵn: admin tự nhập. Không xoá được khi còn địa điểm con hoặc người dùng thuộc địa điểm.'
 }
 
 Table suppliers {
   id         bigint [pk, increment]
   code       varchar(20)  [unique, note: 'Mã NCC (tuỳ chọn)']
   name       varchar(200) [not null, note: 'Tên cửa hàng']
-  address    varchar(255)
-  phone      varchar(20)
+  address    varchar(255) [note: 'Bắt buộc nhập (kiểm tra ở backend)']
+  phone      varchar(20)  [note: 'Bắt buộc nhập (kiểm tra ở backend)']
   note       text
+  sort_order int [not null, default: 0, note: 'Thứ tự in trên báo cáo (nhỏ in trước, trùng thì theo tên). Migration 00010']
   is_active  boolean [not null, default: true]
   created_at timestamptz [not null, default: `now()`]
   created_by bigint [ref: > users.id]
@@ -303,7 +306,8 @@ Table product_categories {
     ├─ SINH_HOAT  - Hàng phục vụ sinh hoạt
     └─ THUC_PHAM  - Mặt hàng thực phẩm
   THUC_PHAM_CHIN (COOKED_FOOD) - Thực phẩm nấu chín
-  Hàng hoá chỉ gắn vào nhóm lá. Thêm nhóm mới không cần sửa code.'''
+  Hàng hoá chỉ gắn vào nhóm lá. Thêm nhóm mới không cần sửa code.
+  Nhóm con kế thừa order_type của nhóm cha. 4 nhóm seed: không xoá, không ẩn, không đổi mã/cha/order_type (trigger).'''
 }
 
 Table units {
@@ -337,13 +341,14 @@ Table units {
 
 Table products {
   id                  bigint [pk, increment]
-  code                varchar(30)  [not null, unique, note: 'Mã hàng']
+  code                varchar(30)  [not null, unique, note: 'Mã hàng. Bỏ trống khi tạo => tự sinh SP00001 (sequence product_code_seq)']
   name                varchar(200) [not null]
   category_id         bigint [not null, ref: > product_categories.id, note: 'Phải là nhóm lá']
   unit_id             bigint [not null, ref: > units.id, note: 'Quy cách đơn vị: đơn vị nhỏ, đơn vị lớn, tỷ lệ đổi']
   unit_price          bigint [not null, default: 0, note: 'Giá hiện hành theo ĐƠN VỊ NHỎ (VND). CHECK >= 0. Lịch sử ở product_price_history']
   default_supplier_id bigint [ref: > suppliers.id, note: 'Nơi mua hàng mặc định']
   description         text
+  sort_order          int [not null, default: 0, note: 'Thứ tự in trên báo cáo/bảng giá (nhỏ in trước, trùng thì theo tên). Migration 00010']
   is_active           boolean [not null, default: true, note: 'FALSE = ngừng bán, ẩn khỏi màn hình lập phiếu']
   created_at          timestamptz [not null, default: `now()`]
   created_by          bigint [ref: > users.id]
@@ -372,7 +377,7 @@ Table product_price_history {
   indexes {
     (product_id, changed_at)
   }
-  Note: 'Mọi lần đổi giá đều ghi 1 dòng (do backend hoặc trigger khi products.unit_price thay đổi).'
+  Note: 'Mọi lần đổi giá đều ghi 1 dòng (backend ghi cùng transaction, kể cả giá ban đầu với old_price NULL). Chỉ INSERT. Đổi giá cần quyền product.price_update, qua API riêng kèm lý do.'
 }
 
 Table relationship_types {
@@ -388,22 +393,22 @@ Table relationship_types {
   deleted_at timestamptz
   deleted_by bigint [ref: > users.id]
   delete_reason varchar(255)
-  Note: 'Danh mục quan hệ với người TGTG - dùng cho dropdown + thống kê.'
+  Note: 'Danh mục quan hệ với người TGTG - dùng cho dropdown + thống kê. Seed: Bố, Mẹ, Vợ, Chồng, Con, Anh, Chị, Em, Ông, Bà, Cháu, Bạn, Khác.'
 }
 
 // ===================== 3. PHIẾU BÁN HÀNG =====================
 
 Table orders {
   id              bigint [pk, increment]
-  order_no        varchar(30)  [not null, unique, note: 'Số phiếu tự sinh: TH-CN01-2026-000123 / TPC-CN01-2026-000045']
+  order_no        varchar(50)  [not null, unique, note: 'Số phiếu tự sinh: TH-<mã đơn vị>-<năm ngày mua>-000123 / TPC-...; không đổi sau khi lập']
   order_type      order_type   [not null]
-  location_id     bigint       [not null, ref: > locations.id]
-  order_date      date         [not null, note: 'Ngày mua']
+  location_id     bigint       [not null, ref: > locations.id, note: 'Người lập chọn (mặc định đơn vị của mình). Không đổi sau khi lập']
+  order_date      date         [not null, note: 'Ngày mua: không ở tương lai; sửa phiếu không được đổi sang năm khác']
   status          order_status [not null, default: 'COMPLETED']
   total_quantity  int          [not null, default: 0, note: 'Tổng số lượng (đơn vị nhỏ) - backend tính lại khi lưu']
   total_amount    bigint       [not null, default: 0, note: 'Tổng tiền = SUM(order_items.line_amount)']
   note            text
-  editable_until  timestamptz  [not null, note: '23:59:59 ngày lập phiếu. Sau mốc này không sửa được']
+  editable_until  timestamptz  [not null, note: '0h ngày hôm sau ngày lập (giờ Việt Nam, UTC+7). Từ mốc này không sửa được, chỉ huỷ']
   version         int          [not null, default: 1, note: 'Khoá lạc quan: chống 2 người sửa cùng lúc']
   cancelled_at    timestamptz
   cancelled_by    bigint [ref: > users.id]
@@ -442,7 +447,9 @@ Table order_senders {
     id_number
     full_name [note: 'Thêm GIN trigram không dấu để tìm kiếm']
   }
-  Note: 'Người gửi - nhập mới mỗi phiếu. Trường bắt buộc khác nhau theo loại phiếu, backend Go kiểm tra.'
+  Note: '''Người gửi - nhập mới mỗi phiếu. Trường bắt buộc khác nhau theo loại phiếu, backend Go kiểm tra:
+  - Hàng tổng hợp (TH): họ tên, quan hệ, địa chỉ (địa chỉ trên phiếu TH là của NGƯỜI GỬI, chốt 2026-12-10).
+  - Thực phẩm chín (TPC): họ tên, ngày sinh, giới tính, loại + số giấy tờ, ngày cấp, nơi cấp, nơi thường trú, quan hệ.'''
 }
 
 Table order_detainees {
@@ -462,7 +469,9 @@ Table order_detainees {
     detention_no
     full_name
   }
-  Note: 'Người nhận (người TGTG) - nhập mới mỗi phiếu.'
+  Note: '''Người nhận (người TGTG) - nhập mới mỗi phiếu. Bắt buộc:
+  - TH: họ tên, năm sinh.
+  - TPC: họ tên, ngày sinh (hoặc năm sinh), giới tính, nơi thường trú. Số giam, tên gọi khác, hành vi phạm tội, buồng, khu: tuỳ chọn.'''
 }
 
 Table order_items {
@@ -478,7 +487,7 @@ Table order_items {
   quantity          int    [not null, note: 'Số lượng theo ĐƠN VỊ NHỎ. CHECK > 0']
   unit_price        bigint [not null, note: 'Đơn giá đơn vị nhỏ TẠI THỜI ĐIỂM BÁN']
   line_amount       bigint [not null, note: 'Thành tiền = GENERATED ALWAYS AS (quantity * unit_price) STORED']
-  supplier_id       bigint [ref: > suppliers.id, note: 'Nơi mua hàng']
+  supplier_id       bigint [ref: > suppliers.id, note: 'Nơi mua hàng (mặc định = nơi mua của hàng hoá; bắt buộc với TPC)']
   supplier_name     varchar(200) [note: 'Chụp lại tên nơi mua']
   created_at        timestamptz [not null, default: `now()`]
   created_by        bigint [ref: > users.id]
@@ -493,7 +502,7 @@ Table order_items {
     product_id
     category_id
   }
-  Note: 'Dòng hàng. Lưu bản chụp (snapshot) để đổi giá/tên hàng sau này không làm sai phiếu cũ. Tổng tiền & báo cáo chỉ tính dòng is_deleted = false.'
+  Note: 'Dòng hàng. Lưu bản chụp (snapshot) để đổi giá/tên hàng sau này không làm sai phiếu cũ. Sửa phiếu trong ngày: dòng giữ lại giữ nguyên đơn giá đã chụp, dòng mới lấy giá hiện hành. Tổng tiền & báo cáo chỉ tính dòng is_deleted = false.'
 }
 
 Table order_sequences {
@@ -521,7 +530,7 @@ Table order_revisions {
   indexes {
     (order_id, revision_no) [unique]
   }
-  Note: 'Lịch sử các phiên bản của phiếu: xem được phiếu trước/sau mỗi lần sửa.'
+  Note: 'Lịch sử các phiên bản của phiếu: xem được phiếu trước/sau mỗi lần sửa. Chỉ INSERT.'
 }
 
 // ===================== 4. HỆ THỐNG & NHẬT KÝ =====================
@@ -551,7 +560,7 @@ Table audit_logs {
 }
 
 Table system_settings {
-  key         varchar(100) [pk, note: 'unit_name, unit_parent_name, report_signers, session_timeout_minutes, max_failed_logins...']
+  key         varchar(100) [pk, note: 'Đã seed: password_min_length (8), max_failed_logins (10), lockout_minutes (15), session_idle_minutes (0 = không tự đăng xuất), session_max_hours (720 = 30 ngày); report_config (migration 00010: tên cơ quan in trên văn bản, địa danh, mẫu TG9, danh sách khu, người ký từng mẫu — tên/chức vụ được để trống)']
   value       jsonb [not null]
   description varchar(255)
   updated_at  timestamptz [not null, default: `now()`]

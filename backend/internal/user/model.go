@@ -23,6 +23,7 @@ type User struct {
 	Rank               *string    `json:"rank"`
 	Position           *string    `json:"position"`
 	Phone              *string    `json:"phone"`
+	LocationID         *int64     `json:"location_id"`
 	Status             string     `json:"status"`
 	IsSystem           bool       `gorm:"<-:create" json:"is_system"`
 	MustChangePassword bool       `json:"must_change_password"`
@@ -43,3 +44,25 @@ type User struct {
 }
 
 func (User) TableName() string { return "users" }
+
+// Profile là thông tin người dùng trả ra API (không có mật khẩu băm, số lần sai...).
+type Profile struct {
+	ID                 int64   `json:"id"`
+	Username           string  `json:"username"`
+	FullName           string  `json:"full_name"`
+	Rank               *string `json:"rank"`
+	Position           *string `json:"position"`
+	Phone              *string `json:"phone"`
+	LocationID         *int64  `json:"location_id"`
+	Status             string  `json:"status"`
+	IsSystem           bool    `json:"is_system"`
+	MustChangePassword bool    `json:"must_change_password"`
+}
+
+func (u User) Profile() Profile {
+	return Profile{
+		ID: u.ID, Username: u.Username, FullName: u.FullName,
+		Rank: u.Rank, Position: u.Position, Phone: u.Phone, LocationID: u.LocationID,
+		Status: u.Status, IsSystem: u.IsSystem, MustChangePassword: u.MustChangePassword,
+	}
+}

@@ -1,0 +1,5 @@
+# Luôn dùng LF trong repo (tránh lỗi khi làm việc trên cả Windows và Linux)
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+*.exe binary

@@ -61,6 +61,12 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) (*gorm.DB, er
 	if created {
 		log.Warn("đã tạo tài khoản admin gốc - hãy đăng nhập và đổi mật khẩu ngay", "username", cfg.Bootstrap.AdminUsername)
 	}
+	if err := EnsureAdminRole(ctx, gdb); err != nil {
+		if sqlDB, e := gdb.DB(); e == nil {
+			sqlDB.Close()
+		}
+		return nil, fmt.Errorf("gán vai trò quản trị: %w", err)
+	}
 	return gdb, nil
 }
 
@@ -104,4 +110,28 @@ func EnsureSystemAdmin(ctx context.Context, gdb *gorm.DB, bc config.BootstrapCon
 		return false, errors.New("không tạo được admin gốc: tên đăng nhập đã tồn tại hoặc admin gốc vừa được tạo bởi tiến trình khác")
 	}
 	return true, nil
+}
+
+// EnsureAdminRole (chạy mỗi lần khởi động, idempotent):
+//   - vai trò ADMIN có đủ MỌI quyền đang hoạt động (quyền mới thêm ở migration sau tự được cấp);
+//   - admin gốc luôn có vai trò ADMIN.
+//
+// Đây là dữ liệu khởi tạo, không phải kiểm tra quyền, nên dùng mã vai trò 'ADMIN' không trái quy tắc 7.
+func EnsureAdminRole(ctx context.Context, gdb *gorm.DB) error {
+	return db.WithTx(ctx, gdb, 0, func(tx *gorm.DB) error {
+		if err := tx.Exec(`INSERT INTO role_permissions (role_id, permission_id)
+			SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
+			WHERE r.code = 'ADMIN' AND p.is_active
+			ON CONFLICT (role_id, permission_id) DO UPDATE
+			SET is_active = true, revoked_at = NULL, revoked_by = NULL
+			WHERE NOT role_permissions.is_active`).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO user_roles (user_id, role_id)
+			SELECT u.id, r.id FROM users u CROSS JOIN roles r
+			WHERE u.is_system AND r.code = 'ADMIN'
+			ON CONFLICT (user_id, role_id) DO UPDATE
+			SET is_active = true, revoked_at = NULL, revoked_by = NULL
+			WHERE NOT user_roles.is_active`).Error
+	})
 }

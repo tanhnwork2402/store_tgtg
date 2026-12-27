@@ -48,6 +48,7 @@ Doanh thu và số lượng theo tháng, quý, năm, loại hàng, chi nhánh v�
 - **1 giá chung toàn hệ thống.** Số phiếu theo địa điểm + loại + năm, ví dụ `TH-CN01-2026-000123` (hàng tổng hợp), `TPC-CN01-2026-000045` (thực phẩm chín); đếm lại từ đầu mỗi năm.
 - Quên mật khẩu: người dùng gửi yêu cầu, admin đặt lại mật khẩu tạm, người dùng buộc đổi ở lần đăng nhập sau.
 - **Dữ liệu không được xóa**: dùng `is_active`, `is_deleted`, `status`; có thùng rác để khôi phục.
+- **Chính sách đăng nhập (chốt 2026-12-10):** mật khẩu tối thiểu 8 ký tự, có cả chữ và số, không chứa tên đăng nhập; nhập sai 10 lần liên tiếp thì khoá tạm 15 phút rồi tự mở (admin gốc không bị khoá); **không** tự đăng xuất khi không thao tác; mỗi lần đăng nhập có hiệu lực tối đa 30 ngày; **không** bắt đổi mật khẩu định kỳ; **không** cấm dùng lại mật khẩu cũ. Các con số lưu trong `system_settings`, sửa được không cần sửa code.
 - Lưu lịch sử tối đa: `created_at/by`, `updated_at/by`, nhật ký `audit_logs`, lịch sử giá, lịch sử phiên bản phiếu, lịch sử đăng nhập.
 
 ## 8. Giao diện
@@ -56,5 +57,4 @@ Doanh thu và số lượng theo tháng, quý, năm, loại hàng, chi nhánh v�
 ## 9. Việc còn mở (cần hỏi người dùng khi tới giai đoạn liên quan)
 - Trường "địa chỉ" trên phiếu hàng tổng hợp là của người gửi hay người nhận (đang hiểu là người nhận).
 - Mẫu in phiếu và mẫu báo cáo: cần mẫu giấy thực tế hoặc ảnh chụp.
-- Chính sách mật khẩu, thời gian tự đăng xuất.
 - Sao lưu dữ liệu Postgres định kỳ ra thư mục/ổ đĩa nào.

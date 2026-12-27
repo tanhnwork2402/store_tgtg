@@ -13,11 +13,12 @@ Người dùng viết tiếng Việt: trả lời, giải thích và comment qua
 - CSDL: PostgreSQL cài riêng trên máy. File .exe khi khởi động phải: đọc cấu hình kết nối, kiểm tra kết nối, tự chạy migration tạo bảng và dữ liệu mẫu (vai trò, quyền, loại hàng, tài khoản admin gốc).
 - Đóng gói: frontend build xong được nhúng vào binary Go bằng `//go:embed`, chạy 1 file .exe, mở trình duyệt tới localhost. Hoàn toàn offline: không CDN, không font/ảnh tải từ internet, không email/SMS.
 
-## Cấu trúc thư mục đề xuất
+## Cấu trúc thư mục (chi tiết + cách thêm module: `docs/kien-truc.md`)
 ```
-backend/    cmd/server, internal/{auth,user,role,location,supplier,product,order,report,audit}, migrations/
-frontend/   src/{pages,components,lib,hooks}
-docs/       yeu-cau.md, database.dbml
+backend/   cmd/server, migrations/, internal/{config,db,bootstrap,server,apperr,httpx,settings,audit,testutil}
+           internal/<module>/{model,repository,service,handler}.go  (auth, user, ... role, product, order sau này)
+frontend/  src/{app,components/{ui,common,layout},features/<module>/{api,schemas,pages},lib,pages}
+docs/      yeu-cau.md, database.dbml, kien-truc.md
 ```
 
 ## Quy tắc BẮT BUỘC (không được vi phạm)
@@ -42,7 +43,7 @@ docs/       yeu-cau.md, database.dbml
 3. Phân quyền RBAC + màn hình quản lý người dùng, vai trò, quyền.
 4. Danh mục: địa điểm, nhà cung cấp, quy cách đơn vị, loại hàng, hàng hóa + lịch sử giá.
 5. Lập phiếu hàng tổng hợp và phiếu thực phẩm chín (số phiếu tự động, sửa trong ngày, hủy, in).
-6. Thống kê doanh thu/số lượng theo tháng, quý, năm, loại hàng, chi nhánh/trung tâm + xuất Excel, PDF, in.
+6. Báo cáo theo mẫu giấy (bảng kê, bảng giá, đề xuất mua hàng hộ, giao hàng phiếu, thống kê TPC) + in phiếu theo mẫu thật, xuất Excel, PDF, in. Báo cáo doanh thu tháng / quý / năm + bảng điều khiển biểu đồ.
 7. Nhật ký hệ thống, thùng rác/khôi phục, sao lưu, đóng gói .exe.
 
 ## Quyết định đã chốt (giai đoạn 1)
@@ -53,9 +54,53 @@ docs/       yeu-cau.md, database.dbml
 - GORM: ghi qua `db.WithTx(ctx, gdb, userID, fn)`; danh sách dùng `Scopes(db.NotDeleted)`; xoá mềm `db.SoftDelete` / khôi phục `db.Restore`; cập nhật cột có thể là false/0/"" thì dùng `Updates(map[string]any{...})`.
 - Node.js 24.x cho frontend.
 
+## Quyết định đã chốt (giai đoạn 2 - xác thực)
+- Phiên phía server: cookie `tgtg_session` (HttpOnly, SameSite=Strict), DB lưu SHA-256 token (`user_sessions.token_hash`). Không dùng JWT.
+- Chống CSRF: request ghi bắt buộc header `X-Requested-With: XMLHttpRequest`.
+- Chính sách (chốt 2026-12-10, lưu trong `system_settings`): mật khẩu ≥ 8 ký tự có chữ + số; sai 10 lần khoá tạm 15 phút rồi tự mở; KHÔNG tự đăng xuất khi không thao tác (`session_idle_minutes = 0`); phiên tối đa 30 ngày; không bắt đổi mật khẩu định kỳ, không cấm dùng lại mật khẩu cũ. Admin gốc không bị khoá.
+- Lỗi API thống nhất `{"error":{code,message,fields,request_id}}` qua `apperr` + `httpx.Error`.
+- Màn hình admin duyệt đăng ký / đặt lại mật khẩu: đã làm ở giai đoạn 3 (cần quyền `user.manage`).
+- Frontend: react-router, TanStack Query (dữ liệu server), react-hook-form + zod (form), sonner (toast), vitest (test).
+
+## Quyết định đã chốt (giai đoạn 3 - phân quyền)
+- 14 quyền theo mã (seed migration 00005); vai trò mặc định ADMIN (mọi quyền), CAN_BO (phiếu + huỷ phiếu, hàng hoá, giá, NCC, báo cáo), CHIEN_SI (xem/lập phiếu; quyền sửa phiếu bị bỏ ở giai đoạn 5). Admin chỉnh được trong giao diện.
+- Quyền tính lại mỗi request (đổi quyền có hiệu lực ngay). Chống leo thang: chỉ cấp/bỏ quyền mình đang có; không quản lý người có quyền hơn mình; không tự khoá/xoá/đổi quyền chính mình.
+- Admin tạo tài khoản / đặt lại mật khẩu → hệ thống sinh mật khẩu tạm (hiện 1 lần), bắt đổi ở lần đăng nhập đầu.
+- Module quản lý người dùng ở `internal/useradmin` (package `user` chỉ là model để tránh vòng import với `auth`).
+- Chi tiết: `docs/kien-truc.md` mục 3b.
+
+## Quyết định đã chốt (giai đoạn 4 - danh mục)
+- Gói `internal/catalog` (mỗi thực thể 1 file), chi tiết `docs/kien-truc.md` mục 3c. API đọc danh mục mở cho mọi người đã đăng nhập; ghi theo quyền `location/supplier/product/relationship.manage`.
+- Mã chi nhánh/trung tâm nhập tự do (≤ 20 ký tự), không trùng với đơn vị chưa xoá (không phân biệt hoa thường; mã của đơn vị đã xoá dùng lại được), sửa được; phiếu cũ giữ số phiếu cũ, số thứ tự đếm theo `location_id` (migration 00007, 00008). Không seed địa điểm: admin tự nhập.
+- Mã hàng tự sinh `SP00001` nếu bỏ trống. Giá chỉ đổi qua API đổi giá (quyền `product.price_update`, kèm lý do, ghi `product_price_history`).
+- Loại hàng dạng cây, con kế thừa loại phiếu; hàng chỉ gắn vào loại lá; 4 loại gốc bị khoá. Seed sẵn quy cách đơn (Cái, Gói, Hộp, Chai, Lon, Suất) và danh sách quan hệ.
+- `users.location_id`: mỗi người dùng gắn 1 đơn vị; tạo tài khoản bắt buộc ≥ 1 vai trò.
+
+## Quyết định đã chốt (giai đoạn 5 - phiếu)
+- Gói `internal/order`, chi tiết `docs/kien-truc.md` mục 3d. Số phiếu `TH|TPC-<mã đơn vị>-<năm>-<6 số>`, năm theo `order_date`.
+- Người lập chọn đơn vị của phiếu (mặc định đơn vị của mình); không đổi đơn vị sau khi lập.
+- Địa chỉ trên phiếu tổng hợp là của **người gửi**. Bắt buộc: TH người gửi (họ tên, địa chỉ, quan hệ), người nhận (họ tên, ngày/năm sinh); TPC thêm ngày sinh, giới tính, giấy tờ (số, ngày cấp, nơi cấp) của người gửi và địa chỉ, giới tính người nhận (số giam tuỳ chọn); dòng TPC bắt buộc nơi mua.
+- Chỉ CAN_BO/ADMIN sửa phiếu (migration 00009 bỏ `order.update` của CHIEN_SI); sửa trong ngày lập (giờ VN, UTC+7). Huỷ được bất kỳ lúc nào (quyền `order.cancel`, bắt buộc lý do). Dòng cũ giữ nguyên giá lúc lập khi sửa.
+- In: phiếu TH theo mẫu "PHIẾU BÁN HÀNG" A5, 2 liên (Lưu / Giao người mua) trên A4 ngang; phiếu TPC theo mẫu TG9 A4 dọc (giai đoạn 6).
+
+## Quyết định đã chốt (giai đoạn 6 - báo cáo)
+- Gói `internal/report`, chi tiết `docs/kien-truc.md` mục 3e; mẫu giấy + phân tích ở `docs/bao-cao.md`.
+- Mỗi báo cáo / phiếu dựng 1 `Doc` → JSON (frontend vẽ để xem, in), PDF (fpdf + font nhúng), Excel (excelize). Mọi mẫu có In / PDF / Excel.
+- Khổ giấy: tất cả A4, trừ phiếu bán hàng tổng hợp A5 2 liên. Chức danh, họ tên người ký cấu hình được, để trống được (`system_settings.report_config`).
+- Bảng kê hàng hoá: 1 tên hàng, 2 cột số lượng (đơn vị nhỏ + quy đổi "7 thùng 20 gói"); mẫu 4, 11 thêm cột "Quy đổi".
+- Thứ tự in: `sort_order` của nhà cung cấp và hàng hoá (migration 00010).
+- Cột Khu (bảng kê giao hàng phiếu Trung tâm) và bảng đếm phiếu theo khu **để trống cho người trong khu điền tay** (riêng phiếu TPC đã nhập "Khu giam" thì in sẵn); không thêm ô Khu vào phiếu TH.
+- Bảng giá: người lập chọn TH / TPC / tất cả; nhóm La Mã theo loại hàng (SINH_HOAT, THUC_PHAM, THUC_PHAM_CHIN).
+- Báo cáo doanh thu theo tháng / quý / năm (mã `revenue`) + bảng điều khiển có biểu đồ (`GET /api/dashboard`, quyền `report.view`, thư viện recharts).
+- Tìm hàng khi lập phiếu: thêm tìm theo chữ cái đầu mỗi từ ("nrc" → "Nước rửa chén").
+
 ## Lệnh thường dùng
 - Cấu hình: sao chép `backend/config.example.json` thành `backend/config.json` (file này bị .gitignore).
 - Backend: `cd backend && go run ./cmd/server` → http://127.0.0.1:8080/api/health
 - Test: `cd backend && TGTG_TEST_DB_OWNER_USER=admin TGTG_TEST_DB_OWNER_PASSWORD='Admin@123' go test ./...` (test tích hợp tạo lại CSDL `tgtg_test` + user `tgtg_app_test`; không đặt biến thì bỏ qua test tích hợp)
-- Frontend: `cd frontend && npm run dev`
+- Frontend (Node 24 qua nvm): `cd frontend && npm run dev` → http://localhost:5173 (proxy /api sang backend :8080, cần chạy backend trước; đổi địa chỉ backend bằng biến `TGTG_API_URL`)
+- Thêm component shadcn: `cd frontend && npx shadcn@latest add <tên>`
+- Lệnh tắt: `make help` (cần cài make; không có thì xem lệnh trong `Makefile`).
+- Frontend kiểm tra: `cd frontend && npm run lint && npm run typecheck && npm test`
+- CI: `.github/workflows/ci.yml` chạy gofmt, go vet, go test (kèm Postgres), oxlint, tsc, vitest, build.
 - Build exe: (bổ sung sau)

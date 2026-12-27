@@ -14,12 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-
 	"tgtg-sales/internal/bootstrap"
 	"tgtg-sales/internal/config"
-	"tgtg-sales/internal/health"
+	"tgtg-sales/internal/server"
 )
 
 // version được gán lúc build: go build -ldflags "-X main.version=1.0.0"
@@ -27,6 +24,7 @@ var version = "dev"
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	slog.SetDefault(log) // các gói khác dùng slog.Default() sẽ ghi cùng định dạng
 	if err := run(log); err != nil {
 		log.Error("chương trình dừng do lỗi", "lỗi", err)
 		os.Exit(1)
@@ -52,16 +50,17 @@ func run(log *slog.Logger) error {
 		defer sqlDB.Close()
 	}
 
-	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, middleware.Logger, middleware.Recoverer)
-	r.Route("/api", func(r chi.Router) {
-		r.Get("/health", health.Handler(gdb, version))
+	handler, _, err := server.NewRouter(server.Deps{
+		DB: gdb, Config: cfg, Version: version, SettingsTTL: 30 * time.Second,
 	})
+	if err != nil {
+		return err
+	}
 
 	addr := net.JoinHostPort(cfg.Server.Host, strconv.Itoa(cfg.Server.Port))
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           r,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

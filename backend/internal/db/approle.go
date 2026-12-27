@@ -80,7 +80,7 @@ func GrantAppPrivileges(ctx context.Context, owner *sql.DB, c config.DatabaseCon
 }
 
 // appendOnlyTables: các bảng chỉ INSERT, không UPDATE.
-var appendOnlyTables = []string{"audit_logs"}
+var appendOnlyTables = []string{"audit_logs", "login_history", "product_price_history", "order_revisions"}
 
 func quoteIdent(s string) string {
 	return pgx.Identifier{s}.Sanitize()
