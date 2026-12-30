@@ -3,3 +3,5 @@
 *.png binary
 *.woff2 binary
 *.exe binary
+# Ngoại lệ: file .bat của Windows phải xuống dòng kiểu CRLF, nếu không cmd.exe có thể chạy sai.
+*.bat text eol=crlf

@@ -43,16 +43,55 @@ func DSN(c config.DatabaseConfig, user, password string) string {
 }
 
 // OpenOwner mở kết nối database/sql bằng tài khoản chủ CSDL (dùng cho migration, cấp quyền).
-func OpenOwner(ctx context.Context, c config.DatabaseConfig) (*sql.DB, error) {
+// CSDL chưa có (máy mới cài PostgreSQL) => tự tạo rồi kết nối lại; created = true nếu vừa tạo.
+func OpenOwner(ctx context.Context, c config.DatabaseConfig) (sqlDB *sql.DB, created bool, err error) {
+	sqlDB, err = openOwner(ctx, c)
+	var pgErr *pgconn.PgError
+	if err != nil && errors.As(err, &pgErr) && pgErr.Code == "3D000" { // 3D000 = CSDL không tồn tại
+		if err = createDatabase(ctx, c); err != nil {
+			return nil, false, err
+		}
+		created = true
+		sqlDB, err = openOwner(ctx, c)
+	}
+	if err != nil {
+		return nil, false, FriendlyError(err, c, c.OwnerUser)
+	}
+	return sqlDB, created, nil
+}
+
+func openOwner(ctx context.Context, c config.DatabaseConfig) (*sql.DB, error) {
 	sqlDB, err := sql.Open("pgx", DSN(c, c.OwnerUser, c.OwnerPassword))
 	if err != nil {
 		return nil, err
 	}
 	if err := ping(ctx, sqlDB); err != nil {
 		sqlDB.Close()
-		return nil, FriendlyError(err, c, c.OwnerUser)
+		return nil, err
 	}
 	return sqlDB, nil
+}
+
+// createDatabase tạo CSDL c.Name (bảng mã UTF8), kết nối qua CSDL bảo trì "postgres" có sẵn ở mọi máy chủ.
+// Tài khoản owner cần quyền tạo CSDL (user "postgres" mặc định có).
+func createDatabase(ctx context.Context, c config.DatabaseConfig) error {
+	m := c
+	m.Name = "postgres"
+	sqlDB, err := openOwner(ctx, m)
+	if err != nil {
+		return FriendlyError(err, m, c.OwnerUser)
+	}
+	defer sqlDB.Close()
+	// Tên CSDL không truyền tham số được trong CREATE DATABASE => đặt trong dấu nháy kép (quote_ident) cho an toàn.
+	var ident string
+	if err := sqlDB.QueryRowContext(ctx, `SELECT quote_ident($1)`, c.Name).Scan(&ident); err != nil {
+		return err
+	}
+	if _, err := sqlDB.ExecContext(ctx, `CREATE DATABASE `+ident+` ENCODING 'UTF8' TEMPLATE template0`); err != nil {
+		return fmt.Errorf("không tự tạo được CSDL %q (tài khoản %q cần quyền tạo CSDL, hoặc hãy tạo CSDL bằng pgAdmin): %w",
+			c.Name, c.OwnerUser, err)
+	}
+	return nil
 }
 
 // OpenApp mở *gorm.DB bằng user ứng dụng (không có quyền DELETE) và gắn callback chặn Delete().
@@ -101,7 +140,7 @@ func FriendlyError(err error, c config.DatabaseConfig, user string) error {
 		case "28P01", "28000":
 			return fmt.Errorf("sai tên đăng nhập hoặc mật khẩu PostgreSQL cho user %q: %w", user, err)
 		case "3D000":
-			return fmt.Errorf("CSDL %q chưa tồn tại trên máy chủ PostgreSQL. Hãy tạo CSDL trước: %w", c.Name, err)
+			return fmt.Errorf("CSDL %q chưa tồn tại trên máy chủ PostgreSQL: %w", c.Name, err)
 		}
 	}
 	msg := err.Error()

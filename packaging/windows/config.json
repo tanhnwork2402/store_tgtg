@@ -1,0 +1,21 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080
+  },
+  "database": {
+    "host": "localhost",
+    "port": 5432,
+    "name": "tgtg_sales",
+    "sslmode": "disable",
+    "owner_user": "postgres",
+    "owner_password": "",
+    "app_user": "tgtg_app",
+    "app_password": ""
+  },
+  "bootstrap": {
+    "admin_username": "admin",
+    "admin_password": "",
+    "admin_full_name": "Quản trị hệ thống"
+  }
+}

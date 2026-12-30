@@ -87,3 +87,27 @@ func TestLoadFile_BadJSON(t *testing.T) {
 		t.Fatal("phải báo lỗi JSON sai")
 	}
 }
+
+func TestLoadFile_StripsBOM(t *testing.T) {
+	// Notepad (Windows) có thể lưu UTF-8 kèm BOM.
+	if _, err := LoadFile(writeFile(t, "\xef\xbb\xbf"+validJSON)); err != nil {
+		t.Fatalf("file có BOM phải đọc được: %v", err)
+	}
+}
+
+// File cấu hình mẫu đóng gói kèm bản Windows: đúng JSON, chỉ thiếu đúng 3 mật khẩu người cài phải điền.
+func TestWindowsTemplate(t *testing.T) {
+	_, err := LoadFile(filepath.Join("..", "..", "..", "packaging", "windows", "config.json"))
+	if err == nil {
+		t.Fatal("mẫu để trống mật khẩu phải báo thiếu")
+	}
+	msg := err.Error()
+	for _, k := range []string{"database.owner_password", "database.app_password", "bootstrap.admin_password"} {
+		if !strings.Contains(msg, k) {
+			t.Errorf("thông báo thiếu %s: %s", k, msg)
+		}
+	}
+	if strings.Count(msg, "thiếu") != 3 || strings.Contains(msg, "JSON") {
+		t.Errorf("mẫu chỉ được thiếu 3 mật khẩu: %s", msg)
+	}
+}

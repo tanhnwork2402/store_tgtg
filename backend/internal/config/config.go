@@ -7,6 +7,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -88,6 +89,8 @@ func LoadFile(path string) (Config, error) {
 	if err != nil {
 		return cfg, fmt.Errorf("không đọc được file cấu hình %s: %w", path, err)
 	}
+	// Notepad trên Windows có thể lưu kèm BOM (3 byte EF BB BF ở đầu file) => bỏ đi, nếu không JSON báo lỗi.
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	// Unmarshal đè lên giá trị mặc định: trường nào không có trong file thì giữ mặc định.
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return cfg, fmt.Errorf("file cấu hình %s sai định dạng JSON: %w", path, err)

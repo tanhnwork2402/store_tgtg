@@ -99,7 +99,9 @@ docs/      yeu-cau.md, database.dbml, kien-truc.md
 - Cấu hình chính sách đăng nhập: quyền `user.manage`, có hiệu lực ngay (xoá cache settings dùng chung với auth).
 - Nhật ký: quyền `audit.view`, chỉ xem (không sửa/xoá), xem dữ liệu trước/sau từng thay đổi.
 - Thùng rác: mỗi loại dữ liệu theo quyền quản lý của nó; chỉ khôi phục, không xoá vĩnh viễn; khôi phục ghi nhật ký `RESTORE`. Phiếu không có trong thùng rác (chỉ huỷ).
-- Còn lại của giai đoạn 7: sao lưu, đóng gói .exe.
+- Đóng gói: biên dịch chéo `GOOS=windows CGO_ENABLED=0`, giao diện nhúng qua `internal/webui` (`//go:embed all:dist`, script chép `frontend/dist` vào rồi dọn lại; chỉ commit `dist/README.md`). Bản build (version ≠ "dev") tự mở trình duyệt, ghi log `logs/tgtg-sales-YYYY-MM.log` cạnh exe, giữ cửa sổ khi lỗi; chạy lần 2 thì chỉ mở trình duyệt. CSDL chưa có thì tự tạo (owner cần quyền CREATEDB, mặc định `postgres`). `--reset-admin` đặt lại mật khẩu admin gốc về `bootstrap.admin_password` (ghi nhật ký). `--no-browser` để chạy cùng Windows.
+- Máy đích offline: cài PostgreSQL 17 (bộ cài EDB tải sẵn, chép USB). Mặc định chỉ máy cài truy cập (`127.0.0.1`); dùng LAN thì `host: 0.0.0.0` + mở firewall.
+- Còn lại của giai đoạn 7: chức năng sao lưu trong phần mềm (hiện hướng dẫn sao lưu bằng pgAdmin / pg_dump).
 
 ## Lệnh thường dùng
 - Cấu hình: sao chép `backend/config.example.json` thành `backend/config.json` (file này bị .gitignore).
@@ -110,4 +112,4 @@ docs/      yeu-cau.md, database.dbml, kien-truc.md
 - Lệnh tắt: `make help` (cần cài make; không có thì xem lệnh trong `Makefile`).
 - Frontend kiểm tra: `cd frontend && npm run lint && npm run typecheck && npm test`
 - CI: `.github/workflows/ci.yml` chạy gofmt, go vet, go test (kèm Postgres), oxlint, tsc, vitest, build.
-- Build exe: (bổ sung sau)
+- Build exe Windows: `./scripts/build-windows.sh` (hoặc `make build-windows`) → `dist/tgtg-sales-<phiên bản>-windows.zip` (exe + `config.json` mẫu + `Dat-lai-mat-khau-admin.bat` + hướng dẫn). Hướng dẫn cài cho máy Windows offline: `docs/huong-dan-cai-dat.md`.

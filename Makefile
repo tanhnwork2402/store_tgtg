@@ -3,7 +3,7 @@
 
 TEST_DB_ENV = TGTG_TEST_DB_OWNER_USER=$${TGTG_TEST_DB_OWNER_USER:-admin} TGTG_TEST_DB_OWNER_PASSWORD=$${TGTG_TEST_DB_OWNER_PASSWORD:-Admin@123}
 
-.PHONY: help dev-backend dev-frontend test test-backend test-frontend lint fmt build-frontend
+.PHONY: help dev-backend dev-frontend test test-backend test-frontend lint fmt build-frontend build-windows
 
 help:
 	@echo "make dev-backend    - chạy backend (cổng 8080)"
@@ -11,6 +11,7 @@ help:
 	@echo "make test           - chạy toàn bộ test"
 	@echo "make lint           - kiểm tra code (go vet, gofmt, oxlint, tsc)"
 	@echo "make fmt            - định dạng code Go"
+	@echo "make build-windows  - đóng gói bản chạy Windows (dist/*.zip)"
 
 dev-backend:
 	cd backend && go run ./cmd/server
@@ -35,3 +36,6 @@ fmt:
 
 build-frontend:
 	cd frontend && npm run build
+
+build-windows:
+	./scripts/build-windows.sh

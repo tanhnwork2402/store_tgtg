@@ -21,6 +21,7 @@ import (
 	"tgtg-sales/internal/settings"
 	"tgtg-sales/internal/system"
 	"tgtg-sales/internal/useradmin"
+	"tgtg-sales/internal/webui"
 )
 
 // Deps: các phụ thuộc dùng chung truyền vào khi tạo router.
@@ -72,6 +73,9 @@ func NewRouter(d Deps) (http.Handler, *Services, error) {
 			system.NewHandler(system.NewService(d.DB, st)).Routes(r) // dùng chung st với auth để lưu cấu hình có hiệu lực ngay
 		})
 	})
+
+	// Mọi đường dẫn khác /api: giao diện React nhúng sẵn trong file chạy.
+	r.Handle("/*", webui.Handler())
 
 	return r, &Services{Settings: st, Auth: authSvc}, nil
 }

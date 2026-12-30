@@ -56,7 +56,7 @@ func Setup(dbName string) (env *Env, skip string, err error) {
 	if err != nil {
 		return nil, "", err
 	}
-	owner, err := db.OpenOwner(ctx, cfg.Database)
+	owner, _, err := db.OpenOwner(ctx, cfg.Database)
 	if err != nil {
 		return nil, "", err
 	}
@@ -76,7 +76,7 @@ func recreate(c config.DatabaseConfig, dbName string) error {
 		return fmt.Errorf("tên CSDL test phải bắt đầu bằng tgtg_test, nhận %q", dbName)
 	}
 	c.Name = "postgres"
-	conn, err := db.OpenOwner(context.Background(), c)
+	conn, _, err := db.OpenOwner(context.Background(), c)
 	if err != nil {
 		return err
 	}

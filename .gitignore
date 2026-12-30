@@ -1,6 +1,8 @@
 # Cấu hình chứa mật khẩu - KHÔNG đưa lên git (dùng config.example.json làm mẫu)
 config.json
 backend/config.json
+# Ngoại lệ: file cấu hình MẪU đóng gói kèm bản Windows (mật khẩu để trống)
+!packaging/windows/config.json
 
 # Build
 /dist/
@@ -10,6 +12,9 @@ backend/bin/
 # Frontend
 frontend/node_modules/
 frontend/dist/
+# Giao diện chép vào để nhúng vào .exe (do script build tạo), chỉ giữ README.md
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/README.md
 
 # Editor / OS
 .vscode/

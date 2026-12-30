@@ -236,6 +236,12 @@ Mẫu giấy gốc và phân tích: `docs/bao-cao.md`, ảnh trong `docs/mau-bao
 - **Thêm bảng xoá mềm mới**: thêm 1 phần tử vào `trashKinds` (`internal/system/trash.go`), quyền vào `TRASH_PERMS`
   (`frontend/src/features/auth/permissions.ts`) và nhãn ở `labels.ts`.
 
+## 3g. Đóng gói Windows (giai đoạn 7)
+- `scripts/build-windows.sh`: build frontend → chép vào `backend/internal/webui/dist` → `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=..."` → gom `packaging/windows/*` + `docs/huong-dan-cai-dat.md` (CRLF) → zip trong `dist/`. Dọn `webui/dist` sau khi build (kể cả lỗi).
+- `internal/webui`: phục vụ giao diện nhúng; đường dẫn không phải file → `index.html` (SPA), `assets/*` cache vĩnh viễn, `index.html` no-cache; file tĩnh thiếu → 404. Không có giao diện (go run) → trang hướng dẫn.
+- `cmd/server`: cờ `--reset-admin`, `--no-browser`; giữ cổng trước khi khởi động CSDL để phát hiện đã chạy sẵn (gọi `/api/health`); phần riêng Windows ở `platform_windows.go` (UTF-8 console, mở trình duyệt, chờ Enter khi lỗi).
+- `db.OpenOwner` tự `CREATE DATABASE ... ENCODING 'UTF8' TEMPLATE template0` khi gặp lỗi 3D000. `config.LoadFile` bỏ BOM UTF-8 (Notepad).
+
 ## 4. Frontend (`frontend/src/`)
 
 ```

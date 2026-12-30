@@ -19,6 +19,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"tgtg-sales/internal/audit"
 	"tgtg-sales/internal/auth"
 	"tgtg-sales/internal/config"
 	"tgtg-sales/internal/db"
@@ -29,9 +30,12 @@ import (
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) (*gorm.DB, error) {
 	dc := cfg.Database
 	log.Info("kết nối PostgreSQL", "host", dc.Host, "port", dc.Port, "db", dc.Name, "user", dc.OwnerUser)
-	owner, err := db.OpenOwner(ctx, dc)
+	owner, dbCreated, err := db.OpenOwner(ctx, dc)
 	if err != nil {
 		return nil, err
+	}
+	if dbCreated {
+		log.Info("CSDL chưa có nên đã tự tạo mới", "db", dc.Name)
 	}
 	// Kết nối owner chỉ dùng lúc khởi động, xong thì đóng (defer chạy khi hàm Run kết thúc).
 	defer owner.Close()
@@ -134,4 +138,35 @@ func EnsureAdminRole(ctx context.Context, gdb *gorm.DB) error {
 			SET is_active = true, revoked_at = NULL, revoked_by = NULL
 			WHERE NOT user_roles.is_active`).Error
 	})
+}
+
+// ResetSystemAdmin (lệnh --reset-admin): đặt lại mật khẩu admin gốc về bootstrap.admin_password trong config.json,
+// bắt đổi mật khẩu ở lần đăng nhập tới, mở khoá, đăng xuất mọi phiên cũ và ghi nhật ký.
+// Dùng khi quên mật khẩu admin gốc: chỉ người mở được máy chủ và file cấu hình mới làm được.
+func ResetSystemAdmin(ctx context.Context, gdb *gorm.DB, bc config.BootstrapConfig) (string, error) {
+	hash, err := auth.HashPassword(bc.AdminPassword)
+	if err != nil {
+		return "", err
+	}
+	var u user.User
+	err = db.WithTx(ctx, gdb, 0, func(tx *gorm.DB) error {
+		if err := tx.Where("is_system").First(&u).Error; err != nil {
+			return fmt.Errorf("không tìm thấy tài khoản admin gốc: %w", err)
+		}
+		now := time.Now()
+		if err := tx.Model(&user.User{}).Where("id = ?", u.ID).Updates(map[string]any{
+			"password_hash": hash, "must_change_password": true, "password_changed_at": now,
+			"failed_login_count": 0, "locked_until": nil, "status": user.StatusActive,
+		}).Error; err != nil {
+			return err
+		}
+		if err := (auth.Repository{}).RevokeAllSessions(tx, u.ID, now); err != nil {
+			return err
+		}
+		return audit.Log(tx, audit.Entry{
+			Action: audit.ActionResetPassword, EntityType: "users", EntityID: u.ID,
+			Description: "Đặt lại mật khẩu admin gốc " + u.Username + " bằng lệnh --reset-admin trên máy chủ",
+		})
+	})
+	return u.Username, err
 }

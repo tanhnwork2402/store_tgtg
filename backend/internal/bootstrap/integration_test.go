@@ -68,7 +68,7 @@ func TestMain(m *testing.M) {
 				panic("bootstrap lần " + strconv.Itoa(i+1) + ": " + err.Error())
 			}
 		}
-		if testOwner, err = db.OpenOwner(ctx, testCfg.Database); err != nil {
+		if testOwner, _, err = db.OpenOwner(ctx, testCfg.Database); err != nil {
 			panic(err)
 		}
 		defer testOwner.Close()
@@ -84,19 +84,17 @@ func envOr(k, def string) string {
 	return def
 }
 
-// recreateTestDB xoá và tạo lại CSDL test (chỉ CSDL test, không đụng CSDL thật).
+// recreateTestDB xoá CSDL test (chỉ CSDL test, không đụng CSDL thật). KHÔNG tạo lại:
+// lần chạy Run đầu tiên phải tự tạo CSDL (giống máy mới cài PostgreSQL).
 func recreateTestDB() error {
 	c := testCfg.Database
 	c.Name = "postgres"
-	conn, err := db.OpenOwner(context.Background(), c)
+	conn, _, err := db.OpenOwner(context.Background(), c)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	if _, err := conn.Exec(`DROP DATABASE IF EXISTS ` + testDBName + ` WITH (FORCE)`); err != nil {
-		return err
-	}
-	_, err = conn.Exec(`CREATE DATABASE ` + testDBName)
+	_, err = conn.Exec(`DROP DATABASE IF EXISTS ` + testDBName + ` WITH (FORCE)`)
 	return err
 }
 
@@ -305,5 +303,44 @@ func TestGormUpdates_ZeroValueNeedsMap(t *testing.T) {
 	testGDB.Take(&got, u.ID)
 	if got.MustChangePassword {
 		t.Fatal("Updates(map) phải ghi được giá trị false")
+	}
+}
+
+func TestResetSystemAdmin(t *testing.T) {
+	need(t)
+	ctx := context.Background()
+	u := rootAdmin(t)
+	// giả lập: admin đã đổi sang mật khẩu khác (rồi quên), đang có 1 phiên đăng nhập
+	other, _ := auth.HashPassword("MatKhauDaQuen1")
+	if err := db.WithTx(ctx, testGDB, 0, func(tx *gorm.DB) error {
+		if err := tx.Model(&user.User{}).Where("id = ?", u.ID).
+			Updates(map[string]any{"password_hash": other, "must_change_password": false, "failed_login_count": 7}).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES (?, 'reset-test', now() + interval '1 day')`, u.ID).Error
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	name, err := ResetSystemAdmin(ctx, testGDB, testCfg.Bootstrap)
+	if err != nil || name != u.Username {
+		t.Fatalf("reset lỗi: %v (%q)", err, name)
+	}
+	got := rootAdmin(t)
+	if ok, _ := auth.VerifyPassword(testCfg.Bootstrap.AdminPassword, got.PasswordHash); !ok {
+		t.Fatal("mật khẩu chưa về bootstrap.admin_password")
+	}
+	if !got.MustChangePassword || got.FailedLoginCount != 0 {
+		t.Fatalf("phải bắt đổi mật khẩu và xoá số lần sai: %+v", got)
+	}
+	var open int64
+	testGDB.Table("user_sessions").Where("user_id = ? AND revoked_at IS NULL", u.ID).Count(&open)
+	if open != 0 {
+		t.Fatalf("còn %d phiên chưa bị đăng xuất", open)
+	}
+	var logs int64
+	testGDB.Table("audit_logs").Where("action = 'RESET_PASSWORD' AND entity_id = ? AND description LIKE '%--reset-admin%'", u.ID).Count(&logs)
+	if logs != 1 {
+		t.Fatalf("muốn 1 dòng nhật ký đặt lại mật khẩu, có %d", logs)
 	}
 }
