@@ -94,6 +94,13 @@ docs/      yeu-cau.md, database.dbml, kien-truc.md
 - Báo cáo doanh thu theo tháng / quý / năm (mã `revenue`) + bảng điều khiển có biểu đồ (`GET /api/dashboard`, quyền `report.view`, thư viện recharts).
 - Tìm hàng khi lập phiếu: thêm tìm theo chữ cái đầu mỗi từ ("nrc" → "Nước rửa chén").
 
+## Quyết định đã chốt (giai đoạn 7 - quản trị hệ thống)
+- Gói `internal/system`, chi tiết `docs/kien-truc.md` mục 3f. Không thêm bảng / migration mới.
+- Cấu hình chính sách đăng nhập: quyền `user.manage`, có hiệu lực ngay (xoá cache settings dùng chung với auth).
+- Nhật ký: quyền `audit.view`, chỉ xem (không sửa/xoá), xem dữ liệu trước/sau từng thay đổi.
+- Thùng rác: mỗi loại dữ liệu theo quyền quản lý của nó; chỉ khôi phục, không xoá vĩnh viễn; khôi phục ghi nhật ký `RESTORE`. Phiếu không có trong thùng rác (chỉ huỷ).
+- Còn lại của giai đoạn 7: sao lưu, đóng gói .exe.
+
 ## Lệnh thường dùng
 - Cấu hình: sao chép `backend/config.example.json` thành `backend/config.json` (file này bị .gitignore).
 - Backend: `cd backend && go run ./cmd/server` → http://127.0.0.1:8080/api/health

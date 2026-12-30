@@ -7,7 +7,7 @@ import { PageLoader } from '@/components/common/PageLoader'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { GuestOnly, RequireAuth, RequirePermission } from '@/features/auth/guards'
-import { PERM, type PermissionRequirement } from '@/features/auth/permissions'
+import { PERM, TRASH_PERMS, type PermissionRequirement } from '@/features/auth/permissions'
 import ErrorPage from '@/pages/ErrorPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 
@@ -36,6 +36,9 @@ const OrderPrintPage = lazy(() => import('@/features/orders/pages/OrderPrintPage
 const ReportsPage = lazy(() => import('@/features/reports/pages/ReportsPage'))
 const ReportViewPage = lazy(() => import('@/features/reports/pages/ReportViewPage'))
 const ReportConfigPage = lazy(() => import('@/features/reports/pages/ReportConfigPage'))
+const SettingsPage = lazy(() => import('@/features/system/SettingsPage'))
+const AuditLogPage = lazy(() => import('@/features/system/AuditLogPage'))
+const TrashPage = lazy(() => import('@/features/system/TrashPage'))
 
 const page = (node: ReactNode) => <Suspense fallback={<PageLoader />}>{node}</Suspense>
 
@@ -111,6 +114,9 @@ export const router = createBrowserRouter([
               // Báo cáo (giai đoạn 6)
               guarded(PERM.reportView, '/reports', <ReportsPage />),
               guarded(PERM.reportView, '/reports/config', <ReportConfigPage />),
+              guarded(PERM.userManage, '/system/settings', <SettingsPage />),
+              guarded(PERM.auditView, '/system/audit', <AuditLogPage />),
+              guarded(TRASH_PERMS, '/system/trash', <TrashPage />),
               { path: '*', element: <NotFoundPage /> },
             ],
           },

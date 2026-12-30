@@ -20,6 +20,16 @@ export const PERM = {
 
 export type Permission = (typeof PERM)[keyof typeof PERM]
 
+/** Vào thùng rác: có 1 trong các quyền quản lý dữ liệu (khớp trashKinds ở backend internal/system/trash.go). */
+export const TRASH_PERMS = [
+  PERM.productManage,
+  PERM.supplierManage,
+  PERM.locationManage,
+  PERM.relationshipManage,
+  PERM.userManage,
+  PERM.roleManage,
+] as const
+
 /** Yêu cầu quyền: 1 mã, hoặc mảng mã = có ÍT NHẤT 1 trong các mã đó. */
 export type PermissionRequirement = string | readonly string[]
 

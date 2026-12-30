@@ -143,7 +143,7 @@ export default function OrdersPage() {
                   onChange={(v) => v !== INVALID_DATE && set({ to: v })}
                 />
               </div>
-              <div className="grid w-56 gap-1">
+              <div className="grid w-72 max-w-full gap-1">
                 <Label className="text-xs text-muted-foreground">Đơn vị</Label>
                 <LocationSelect
                   value={filter.location_id ?? null}

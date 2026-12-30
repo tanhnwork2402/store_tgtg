@@ -22,6 +22,8 @@ const (
 
 	ActionPrint  = "PRINT"  // in phiếu
 	ActionExport = "EXPORT" // xuất báo cáo / phiếu ra PDF, Excel
+
+	ActionRestore = "RESTORE" // khôi phục bản ghi từ thùng rác (giai đoạn 7)
 )
 
 type Entry struct {

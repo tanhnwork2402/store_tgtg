@@ -81,7 +81,16 @@ func SoftDelete(tx *gorm.DB, model any, id, byUserID int64, reason string) error
 
 // Restore khôi phục bản ghi đã xoá mềm (từ thùng rác).
 func Restore(tx *gorm.DB, model any, id int64) error {
-	res := tx.Model(model).
+	return restore(tx.Model(model), id)
+}
+
+// RestoreTable giống Restore nhưng chỉ định bảng bằng tên (dùng cho thùng rác chung nhiều bảng).
+func RestoreTable(tx *gorm.DB, table string, id int64) error {
+	return restore(tx.Table(table), id)
+}
+
+func restore(q *gorm.DB, id int64) error {
+	res := q.
 		Where("id = ? AND is_deleted = ?", id, true).
 		Updates(map[string]any{
 			"is_deleted":    false,

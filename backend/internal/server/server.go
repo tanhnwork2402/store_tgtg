@@ -19,6 +19,7 @@ import (
 	"tgtg-sales/internal/report"
 	"tgtg-sales/internal/role"
 	"tgtg-sales/internal/settings"
+	"tgtg-sales/internal/system"
 	"tgtg-sales/internal/useradmin"
 )
 
@@ -68,6 +69,7 @@ func NewRouter(d Deps) (http.Handler, *Services, error) {
 			catalog.NewHandler(catalog.NewService(d.DB)).Routes(r)
 			order.NewHandler(order.NewService(d.DB)).Routes(r)
 			report.NewHandler(report.NewService(d.DB)).Routes(r)
+			system.NewHandler(system.NewService(d.DB, st)).Routes(r) // dùng chung st với auth để lưu cấu hình có hiệu lực ngay
 		})
 	})
 

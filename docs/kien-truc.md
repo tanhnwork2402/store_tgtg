@@ -215,6 +215,27 @@ Mẫu giấy gốc và phân tích: `docs/bao-cao.md`, ảnh trong `docs/mau-bao
   URL, xem trước), `ReportViewPage` (`/reports/view/:key`, đúng khổ giấy, `?auto=1` tự in), `ReportConfigPage`,
   `DocViewer` (thanh công cụ In / PDF / Excel dùng chung với `OrderPrintPage`), `print.ts` (`@page` theo khổ giấy).
 
+## 3f. Quản trị hệ thống (giai đoạn 7, gói `internal/system`)
+- **Cấu hình** (`GET/PUT /api/system/settings`, quyền `user.manage`): 5 khoá chính sách đăng nhập trong `system_settings`
+  (`password_min_length` 6–64, `max_failed_logins` 0–100, `lockout_minutes` 1–1440, `session_idle_minutes` 0–1440,
+  `session_max_hours` 1–8760). Giới hạn khai báo 1 chỗ ở `settingRules` (frontend `SettingsPage.tsx` có bản sao để hiện gợi ý).
+  Lưu xong gọi `settings.Service.Invalidate()`: `system.NewService` nhận **cùng** đối tượng `st` với `auth` (tạo trong `server.NewRouter`).
+  Trigger tự ghi nhật ký giá trị cũ/mới; khoá không đổi thì không ghi.
+- **Nhật ký** (`GET /api/system/audit-logs`, `/options`, `/{id}`, quyền `audit.view`): lọc ngày (giờ VN), người, hành động,
+  loại bản ghi + id, tìm không dấu trong mô tả / tên đăng nhập / tên bản ghi. `entity_label` lấy từ `new_data`
+  (order_no, username, name...); `trash_state` = `deleted` / `restored` khi dòng UPDATE đổi `is_deleted`.
+  Nhãn tiếng Việt của hành động, bảng, cột ở `frontend/src/features/system/labels.ts` (mã chưa có nhãn hiện nguyên mã).
+- **Thùng rác** (`GET /api/system/trash`, `/summary`, `POST /api/system/trash/{kind}/{id}/restore`): `kind` = tên bảng.
+  Mỗi loại cần quyền quản lý của nó (hàng hoá / loại hàng / quy cách: `product.manage`, NCC `supplier.manage`,
+  đơn vị `location.manage`, quan hệ `relationship.manage`, người dùng `user.manage`, vai trò `role.manage`);
+  vào trang chỉ cần 1 trong các quyền đó và chỉ thấy loại mình có quyền. Không có "xoá vĩnh viễn".
+  Khôi phục (`db.RestoreTable`) chặn khi: bản ghi cha (nhóm cha, đơn vị cấp trên, loại hàng, quy cách, NCC mặc định, đơn vị của
+  người dùng) còn trong thùng rác (`PARENT_DELETED`); trùng mã/tên với bản ghi đang dùng (`RESTORE_DUPLICATE`, bắt lỗi 23505);
+  loại hàng của mặt hàng nay đã có nhóm con / nhóm cha nay đã có mặt hàng; người dùng hoặc vai trò có quyền mà người khôi phục
+  không có (chống leo thang). Ghi `audit_logs` hành động `RESTORE`.
+- **Thêm bảng xoá mềm mới**: thêm 1 phần tử vào `trashKinds` (`internal/system/trash.go`), quyền vào `TRASH_PERMS`
+  (`frontend/src/features/auth/permissions.ts`) và nhãn ở `labels.ts`.
+
 ## 4. Frontend (`frontend/src/`)
 
 ```

@@ -1,6 +1,6 @@
 import { BarChart3, Building2, LayoutDashboard, Package, ReceiptText, Settings, Users, type LucideIcon } from 'lucide-react'
 
-import { hasPermission, PERM, type PermissionRequirement } from '@/features/auth/permissions'
+import { hasPermission, PERM, TRASH_PERMS, type PermissionRequirement } from '@/features/auth/permissions'
 
 /**
  * Cấu hình menu bên trái + ô tìm kiếm chức năng.
@@ -73,9 +73,9 @@ export const NAV: NavSection[] = [
         icon: Settings,
         children: [
           { title: 'Kiểm tra hệ thống', to: '/system/health' },
-          { title: 'Cấu hình', to: '/system/settings', soon: true, permission: PERM.userManage },
-          { title: 'Nhật ký hệ thống', to: '/system/audit', soon: true, permission: PERM.auditView },
-          { title: 'Thùng rác', to: '/system/trash', soon: true, permission: PERM.auditView },
+          { title: 'Cấu hình', to: '/system/settings', permission: PERM.userManage },
+          { title: 'Nhật ký hệ thống', to: '/system/audit', permission: PERM.auditView },
+          { title: 'Thùng rác', to: '/system/trash', permission: TRASH_PERMS },
         ],
       },
     ],

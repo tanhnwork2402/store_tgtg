@@ -33,10 +33,20 @@ export function ParentSelect<T extends { id: number; parent_id: number | null; n
     blocked.add(excludeId)
     for (const it of tree) if (it.parent_id !== null && blocked.has(it.parent_id)) blocked.add(it.id)
   }
+  const selected = value === null ? undefined : items.find((it) => it.id === value)
+  // đang tải danh sách (chưa tìm thấy mục đã chọn) thì để trống, tránh nháy chữ "chưa chọn"
+  const selectedLabel = selected ? label(selected) : value === null ? noneLabel : ''
   return (
-    <Select value={value === null ? NONE : String(value)} onValueChange={(v) => onChange(v === NONE ? null : Number(v))} disabled={disabled}>
-      <SelectTrigger id={id} className="w-full">
-        <SelectValue />
+    <Select
+      value={value === null ? NONE : String(value)}
+      onValueChange={(v) => onChange(v === NONE ? null : Number(v))}
+      disabled={disabled}
+    >
+      {/* Tên dài: cắt bằng "…" trong ô (không tràn đè ô bên cạnh), rê chuột hiện đầy đủ. */}
+      <SelectTrigger id={id} className="w-full min-w-0" title={selectedLabel}>
+        <SelectValue className="min-w-0">
+          <span className="min-w-0 truncate">{selectedLabel}</span>
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NONE}>{noneLabel}</SelectItem>
