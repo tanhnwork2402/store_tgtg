@@ -40,6 +40,7 @@ export type Sender = {
   id_doc_type: IdDocType | null
   id_number: string | null
   id_issue_date: string | null
+  id_issue_year: number | null
   id_issue_place: string | null
   permanent_address: string | null
   relationship_type_id: number | null
@@ -160,6 +161,7 @@ export type OrderInput = {
     id_doc_type: string
     id_number: string
     id_issue_date: string
+    id_issue_year: number | null
     id_issue_place: string
     permanent_address: string
     relationship_type_id: number | null

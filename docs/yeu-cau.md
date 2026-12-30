@@ -34,6 +34,7 @@ Gồm hàng sinh hoạt và hàng thực phẩm cùng một phiếu. Bắt buộ
 - Số phiếu
 - **Người gửi:** họ tên, ngày tháng năm sinh, giới tính, số CCCD/CC/hộ chiếu, ngày cấp, nơi cấp, nơi thường trú, quan hệ với người TGTG
 - **Người nhận:** họ tên, ngày sinh, giới tính, tên gọi khác, nơi thường trú, hành vi phạm tội, số giam, buồng giam, khu giam
+- Ngày sinh (người gửi, người nhận) và ngày cấp giấy tờ được nhập ngày đầy đủ (dd/mm/yyyy) hoặc chỉ năm (yyyy), có lịch để chọn (chốt 2026-12-30).
 - **Dòng hàng:** tên sản phẩm, số lượng, đơn giá, thành tiền, nơi mua hàng
 
 ## 6. Thống kê và xuất file (cho cả 2 loại phiếu)

@@ -40,7 +40,7 @@ import { ORDER_TITLE, orderKeys, ordersApi, type Order, type OrderType } from '.
 import { DocTypeSelect, GenderSelect, RelationshipSelect, Section, SupplierSelect } from '../components/FormParts'
 import { ProductPicker } from '../components/ProductPicker'
 import { QuantityInput } from '../components/QuantityInput'
-import { DateInput } from '../components/DateInput'
+import { DateInput, DateOrYearInput } from '../components/DateInput'
 import { formatDate, moneyToWords, ordersListPath, todayISO } from '../helpers'
 import { applyOrderErrors, emptyValues, orderSchema, orderToValues, valuesToInput, type OrderValues } from '../schema'
 
@@ -295,8 +295,27 @@ function OrderForm({ type, order }: { type: OrderType; order?: Order }) {
             </FormField>
             {tpc ? (
               <>
-                <FormField id="sender.birth" label="Ngày sinh" required hint="VD 12/3/1975" error={err(errors.sender?.birth)}>
-                  <Input id="sender.birth" placeholder="dd/mm/yyyy" {...register('sender.birth')} />
+                <FormField
+                  id="sender.birth"
+                  label="Ngày sinh"
+                  required
+                  hint="VD 12/3/1975 hoặc chỉ năm 1975"
+                  error={err(errors.sender?.birth)}
+                >
+                  <Controller
+                    control={control}
+                    name="sender.birth"
+                    render={({ field, fieldState }) => (
+                      <DateOrYearInput
+                        id="sender.birth"
+                        max={todayISO()}
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        invalid={fieldState.invalid}
+                      />
+                    )}
+                  />
                 </FormField>
                 <FormField id="sender.gender" label="Giới tính" required error={err(errors.sender?.gender)}>
                   <Controller
@@ -324,16 +343,23 @@ function OrderForm({ type, order }: { type: OrderType; order?: Order }) {
                 <FormField id="sender.id_number" label="Số giấy tờ" required error={err(errors.sender?.id_number)}>
                   <Input id="sender.id_number" inputMode="numeric" className="tabular-nums" {...register('sender.id_number')} />
                 </FormField>
-                <FormField id="sender.id_issue_date" label="Ngày cấp" required error={err(errors.sender?.id_issue_date)}>
+                <FormField
+                  id="sender.id_issue"
+                  label="Ngày cấp"
+                  required
+                  hint="VD 1/12/2021 hoặc chỉ năm 2021"
+                  error={err(errors.sender?.id_issue)}
+                >
                   <Controller
                     control={control}
-                    name="sender.id_issue_date"
+                    name="sender.id_issue"
                     render={({ field, fieldState }) => (
-                      <DateInput
-                        id="sender.id_issue_date"
+                      <DateOrYearInput
+                        id="sender.id_issue"
                         max={todayISO()}
                         value={field.value}
                         onChange={field.onChange}
+                        onBlur={field.onBlur}
                         invalid={fieldState.invalid}
                       />
                     )}
@@ -389,7 +415,20 @@ function OrderForm({ type, order }: { type: OrderType; order?: Order }) {
               hint="dd/mm/yyyy hoặc chỉ năm"
               error={err(errors.detainee?.birth)}
             >
-              <Input id="detainee.birth" placeholder={tpc ? 'dd/mm/yyyy' : 'VD 1990'} {...register('detainee.birth')} />
+              <Controller
+                control={control}
+                name="detainee.birth"
+                render={({ field, fieldState }) => (
+                  <DateOrYearInput
+                    id="detainee.birth"
+                    max={todayISO()}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    invalid={fieldState.invalid}
+                  />
+                )}
+              />
             </FormField>
             {tpc ? (
               <FormField id="detainee.gender" label="Giới tính" required error={err(errors.detainee?.gender)}>

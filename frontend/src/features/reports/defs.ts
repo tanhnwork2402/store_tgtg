@@ -27,7 +27,7 @@ export const REPORTS: ReportDef[] = [
     sample: 'Mẫu 1, 2',
     description:
       'Số lượng hàng tổng hợp đã bán theo nhà cung cấp, có quy đổi (thùng, lốc...). Chọn tất cả đơn vị = "Phiếu tổng hợp hàng hoá căn tin".',
-    params: ['range', 'location'],
+    params: ['range', 'location', 'hide-zero'],
   },
   {
     key: 'price-list',

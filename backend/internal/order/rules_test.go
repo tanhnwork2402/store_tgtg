@@ -113,6 +113,29 @@ func TestValidate_CookedFood(t *testing.T) {
 		t.Errorf("chưa chuẩn hoá số giấy tờ: %q %q", in.Sender.IDNumber, in.Sender.IDDocType)
 	}
 
+	// Người gửi chỉ biết năm sinh / năm cấp giấy tờ vẫn hợp lệ
+	y1970, y2021 := 1970, 2021
+	in.Sender.BirthDate, in.Sender.BirthYear = "", &y1970
+	in.Sender.IDIssueDate, in.Sender.IDIssueYear = "", &y2021
+	c, f := Validate(TypeCookedFood, &in, today)
+	if len(f) != 0 || c.senderBirthYear == nil || *c.senderBirthYear != 1970 ||
+		c.senderIssue != nil || c.senderIssueYear == nil || *c.senderIssueYear != 2021 {
+		t.Fatalf("chỉ nhập năm sinh / năm cấp phải hợp lệ: %v %+v", f, c)
+	}
+	y2027 := 2027
+	in.Sender.IDIssueYear = &y2027
+	if _, f = Validate(TypeCookedFood, &in, today); f["sender.id_issue_date"] == "" {
+		t.Error("năm cấp ở tương lai phải báo lỗi")
+	}
+	in.Sender.IDIssueYear, in.Sender.IDIssueDate = nil, "2026-12-11"
+	if _, f = Validate(TypeCookedFood, &in, today); f["sender.id_issue_date"] == "" {
+		t.Error("ngày cấp sau hôm nay phải báo lỗi")
+	}
+	in.Sender.IDIssueDate = "2021-01-01"
+	if c, _ = Validate(TypeCookedFood, &in, today); c.senderIssueYear == nil || *c.senderIssueYear != 2021 {
+		t.Errorf("có ngày cấp thì năm cấp lấy theo ngày cấp: %+v", c)
+	}
+
 	in.Sender.IDNumber = "AB123"
 	if _, f = Validate(TypeCookedFood, &in, today); f["sender.id_number"] == "" {
 		t.Error("số CCCD có chữ phải báo lỗi")

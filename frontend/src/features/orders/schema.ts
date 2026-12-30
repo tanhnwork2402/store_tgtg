@@ -7,6 +7,13 @@ import type { Order, OrderInput, OrderType } from './api'
 import { INVALID_DATE } from './components/DateInput'
 import { formatBirth, parseBirth, todayISO } from './helpers'
 
+/** Ngày/năm đã đọc được nhưng ở tương lai hoặc trước 1900 (ngày sinh, ngày cấp). */
+function notValidPast(v: { birth_date: string; birth_year: number | null } | null, today: string): boolean {
+  if (!v || v.birth_year === null) return false
+  if (v.birth_date) return v.birth_date > today || v.birth_year < 1900
+  return v.birth_year > Number(today.slice(0, 4)) || v.birth_year < 1900
+}
+
 const text = (max: number) => z.string().max(max, `Tối đa ${max} ký tự`)
 
 const itemSchema = z.object({
@@ -33,7 +40,7 @@ const baseSchema = z.object({
     gender: z.string(),
     id_doc_type: z.string(),
     id_number: text(20),
-    id_issue_date: z.string(),
+    id_issue: z.string(),
     id_issue_place: text(150),
     permanent_address: text(255),
     relationship_type_id: z.number().nullable(),
@@ -76,16 +83,18 @@ export function orderSchema(type: OrderType) {
     need(s.relationship_type_id === null, ['sender', 'relationship_type_id'], 'Chọn quan hệ với người nhận')
     need(blank(s.permanent_address), ['sender', 'permanent_address'], tpc ? 'Nhập nơi thường trú' : 'Nhập địa chỉ người gửi')
     const sb = parseBirth(s.birth)
-    need(sb === null, ['sender', 'birth'], 'Nhập ngày/tháng/năm (VD 12/3/1975)')
+    need(sb === null, ['sender', 'birth'], 'Nhập ngày/tháng/năm hoặc năm sinh (VD 12/3/1975 hoặc 1975)')
+    need(notValidPast(sb, today), ['sender', 'birth'], 'Ngày sinh không hợp lệ')
 
     const d = v.detainee
     need(blank(d.full_name), ['detainee', 'full_name'], 'Nhập họ tên người nhận')
     const db = parseBirth(d.birth)
     need(db === null, ['detainee', 'birth'], 'Nhập ngày/tháng/năm hoặc năm sinh')
     need(db !== null && db.birth_year === null, ['detainee', 'birth'], 'Nhập ngày sinh hoặc năm sinh')
+    need(notValidPast(db, today), ['detainee', 'birth'], 'Ngày sinh không hợp lệ')
 
     if (tpc) {
-      need(sb !== null && !sb.birth_date, ['sender', 'birth'], 'Nhập ngày sinh đầy đủ (dd/mm/yyyy)')
+      need(sb !== null && sb.birth_year === null, ['sender', 'birth'], 'Nhập ngày sinh hoặc năm sinh')
       need(blank(s.gender), ['sender', 'gender'], 'Chọn giới tính')
       need(blank(s.id_number), ['sender', 'id_number'], 'Nhập số giấy tờ')
       need(
@@ -95,13 +104,10 @@ export function orderSchema(type: OrderType) {
         ['sender', 'id_number'],
         'Số CCCD/CMND chỉ gồm chữ số',
       )
-      need(blank(s.id_issue_date), ['sender', 'id_issue_date'], 'Nhập ngày cấp')
-      need(s.id_issue_date === INVALID_DATE, ['sender', 'id_issue_date'], 'Ngày không hợp lệ (dd/mm/yyyy)')
-      need(
-        s.id_issue_date !== INVALID_DATE && s.id_issue_date > today,
-        ['sender', 'id_issue_date'],
-        'Ngày cấp không được sau hôm nay',
-      )
+      const issue = parseBirth(s.id_issue)
+      need(issue === null, ['sender', 'id_issue'], 'Nhập ngày/tháng/năm hoặc năm cấp (VD 1/12/2021 hoặc 2021)')
+      need(issue !== null && issue.birth_year === null, ['sender', 'id_issue'], 'Nhập ngày cấp hoặc năm cấp')
+      need(notValidPast(issue, today), ['sender', 'id_issue'], 'Ngày cấp không được sau hôm nay')
       need(blank(s.id_issue_place), ['sender', 'id_issue_place'], 'Nhập nơi cấp')
       need(blank(d.gender), ['detainee', 'gender'], 'Chọn giới tính')
       need(blank(d.permanent_address), ['detainee', 'permanent_address'], 'Nhập nơi thường trú')
@@ -127,7 +133,7 @@ export function emptyValues(locationId: number | null): OrderValues {
       gender: '',
       id_doc_type: 'CCCD',
       id_number: '',
-      id_issue_date: '',
+      id_issue: '',
       id_issue_place: '',
       permanent_address: '',
       relationship_type_id: null,
@@ -162,7 +168,7 @@ export function orderToValues(o: Order): OrderValues {
       gender: s.gender ?? '',
       id_doc_type: s.id_doc_type ?? 'CCCD',
       id_number: s.id_number ?? '',
-      id_issue_date: s.id_issue_date ?? '',
+      id_issue: formatBirth(s.id_issue_date, s.id_issue_year),
       id_issue_place: s.id_issue_place ?? '',
       permanent_address: s.permanent_address ?? '',
       relationship_type_id: s.relationship_type_id,
@@ -196,8 +202,9 @@ export function orderToValues(o: Order): OrderValues {
 export function valuesToInput(v: OrderValues, type: OrderType, version?: number): OrderInput {
   const sb = parseBirth(v.sender.birth) ?? { birth_date: '', birth_year: null }
   const db = parseBirth(v.detainee.birth) ?? { birth_date: '', birth_year: null }
-  // bỏ ô "birth" của form (backend không nhận trường lạ), thay bằng birth_date / birth_year
-  const { birth: _sb, ...sender } = v.sender
+  const issue = parseBirth(v.sender.id_issue) ?? { birth_date: '', birth_year: null }
+  // bỏ ô "birth" / "id_issue" của form (backend không nhận trường lạ), thay bằng ngày đầy đủ + năm
+  const { birth: _sb, id_issue: _issue, ...sender } = v.sender
   const { birth: _db, ...detainee } = v.detainee
   return {
     order_type: type,
@@ -206,17 +213,23 @@ export function valuesToInput(v: OrderValues, type: OrderType, version?: number)
     note: v.note,
     version,
     reason: v.reason,
-    sender: { ...sender, birth_date: sb.birth_date, birth_year: sb.birth_year },
+    sender: {
+      ...sender,
+      birth_date: sb.birth_date,
+      birth_year: sb.birth_year,
+      id_issue_date: issue.birth_date,
+      id_issue_year: issue.birth_year,
+    },
     detainee: { ...detainee, birth_date: db.birth_date, birth_year: db.birth_year },
     items: v.items.map((it) => ({ id: it.id, product_id: it.product_id, quantity: it.quantity, supplier_id: it.supplier_id })),
   }
 }
 
-/** Gắn lỗi theo trường từ backend vào form (backend dùng birth_date / birth_year, form dùng 1 ô "birth"). */
+/** Gắn lỗi theo trường từ backend vào form (backend dùng birth_date / birth_year, id_issue_date / id_issue_year; form dùng 1 ô). */
 export function applyOrderErrors<T extends FieldValues>(err: unknown, setError: UseFormSetError<T>): string {
   if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
     for (const [field, message] of Object.entries(err.fields)) {
-      const name = field.replace(/\.birth_(date|year)$/, '.birth')
+      const name = field.replace(/\.birth_(date|year)$/, '.birth').replace(/\.id_issue_(date|year)$/, '.id_issue')
       setError(name as Path<T>, { type: 'server', message })
     }
     return 'Phiếu chưa hợp lệ, kiểm tra các ô báo đỏ.'

@@ -541,7 +541,7 @@ func buildSender(orderID int64, in SenderInput, c checked, relText string) Sende
 	return Sender{
 		OrderID: orderID, FullName: in.FullName, BirthDate: c.senderBirth, BirthYear: c.senderBirthYear,
 		Gender: strPtr(in.Gender), IDDocType: strPtr(in.IDDocType), IDNumber: strPtr(in.IDNumber),
-		IDIssueDate: c.senderIssue, IDIssuePlace: strPtr(in.IDIssuePlace), PermanentAddress: strPtr(in.PermanentAddress),
+		IDIssueDate: c.senderIssue, IDIssueYear: c.senderIssueYear, IDIssuePlace: strPtr(in.IDIssuePlace), PermanentAddress: strPtr(in.PermanentAddress),
 		RelationshipTypeID: in.RelationshipTypeID, RelationshipText: relText,
 	}
 }

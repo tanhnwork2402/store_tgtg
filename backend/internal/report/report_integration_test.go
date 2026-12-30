@@ -167,6 +167,11 @@ func TestGoodsSummary(t *testing.T) {
 	if strings.Index(flat, "Bánh quy") > strings.Index(flat, "Hảo hảo 30") {
 		t.Fatal("chưa sắp theo thứ tự in")
 	}
+	// ẩn hàng không bán: Bánh quy (không bán) biến mất, hàng đã bán vẫn còn
+	hidden := docText(a.Expect(a.Do("GET", "/api/reports/goods-summary?hide_zero=1&from="+today()+"&to="+today(), nil), 200, ""))
+	if strings.Contains(hidden, "Bánh quy") || !strings.Contains(hidden, "Hảo hảo 30") || !strings.Contains(hidden, "Lược nhựa") {
+		t.Fatalf("ẩn hàng không bán sai: %s", hidden)
+	}
 	r = a.Expect(a.Do("GET", testutil.P("/api/reports/goods-summary?location_id=%d", f.branch), nil), 200, "")
 	if s := docText(r); !strings.Contains(s, "BẢNG KÊ HÀNG HÓA CĂN TIN (Chi nhánh)") || strings.Contains(s, "2 thùng 5 gói") {
 		t.Fatalf("lọc theo đơn vị sai: %s", s)
@@ -340,4 +345,40 @@ func TestDashboard(t *testing.T) {
 	}
 	cs := userWithRole(t, "chiensi_db", "CHIEN_SI")
 	cs.Expect(cs.Do("GET", "/api/dashboard", nil), 403, "")
+}
+
+// Phiếu TPC chỉ biết năm sinh / năm cấp giấy tờ: phiếu in hiện năm; có ngày đầy đủ thì hiện dd/mm/yyyy.
+// Đặt cuối file và huỷ phiếu sau khi kiểm tra để không ảnh hưởng số liệu các báo cáo khác.
+func TestCookedTicketYearOnly(t *testing.T) {
+	f := setup(t)
+	a := admin(t)
+	full := docText(a.Expect(a.Do("GET", testutil.P("/api/reports/orders/%d", f.orderTPC), nil), 200, ""))
+	if !strings.Contains(full, "01/06/2021") || !strings.Contains(full, "04/03/1975") {
+		t.Fatalf("phiếu TPC phải in ngày cấp, ngày sinh đầy đủ: %s", full)
+	}
+	rel := int64(a.Do("GET", "/api/relationship-types", nil).Items()[0]["id"].(float64))
+	o := a.Expect(a.Do("POST", "/api/orders", map[string]any{
+		"order_type": "COOKED_FOOD", "location_id": f.branch, "order_date": today(),
+		"sender": map[string]any{
+			"full_name": "Phạm Thị Năm", "birth_year": 1968, "gender": "FEMALE", "id_doc_type": "CCCD",
+			"id_number": "087168000222", "id_issue_year": 2019, "id_issue_place": "Cục CS QLHC về TTXH",
+			"permanent_address": "Lai Vung, Đồng Tháp", "relationship_type_id": rel,
+		},
+		"detainee": map[string]any{"full_name": "Phạm Văn Sáu", "birth_year": 1990, "gender": "MALE", "permanent_address": "Lai Vung"},
+		"items":    []map[string]any{{"product_id": f.ga, "quantity": 1}},
+	}), 201, "")
+	snd := o.Body["sender"].(map[string]any)
+	if snd["id_issue_year"] != float64(2019) || snd["id_issue_date"] != nil || snd["birth_year"] != float64(1968) {
+		t.Fatalf("lưu sai năm cấp / năm sinh: %v", snd)
+	}
+	doc := docText(a.Expect(a.Do("GET", testutil.P("/api/reports/orders/%d", o.ID()), nil), 200, ""))
+	for _, want := range []string{`"2019"`, `"1968"`, `"1990"`} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("phiếu in thiếu %s: %s", want, doc)
+		}
+	}
+	if st, _, b := a.Raw(testutil.P("/api/reports/orders/%d?format=pdf", o.ID())); st != 200 || !bytes.HasPrefix(b, []byte("%PDF-")) {
+		t.Fatalf("in PDF phiếu chỉ có năm lỗi: %d", st)
+	}
+	a.Expect(a.Do("POST", testutil.P("/api/orders/%d/cancel", o.ID()), map[string]any{"reason": "Phiếu kiểm thử"}), 200, "")
 }

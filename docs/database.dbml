@@ -432,12 +432,13 @@ Table orders {
 Table order_senders {
   order_id             bigint [pk, ref: - orders.id, note: 'Quan hệ 1-1 với orders']
   full_name            varchar(150) [not null, note: 'Họ tên người gửi']
-  birth_date           date     [note: 'Ngày sinh đầy đủ (bắt buộc với TPC)']
-  birth_year           smallint [note: 'Năm sinh (khi chỉ biết năm)']
+  birth_date           date     [note: 'Ngày sinh đầy đủ (TPC: bắt buộc ngày sinh HOẶC năm sinh)']
+  birth_year           smallint [note: 'Năm sinh (khi chỉ biết năm; có ngày sinh thì = năm của ngày sinh)']
   gender               gender
   id_doc_type          id_doc_type
   id_number            varchar(20)  [note: 'Số CCCD/CMND/Hộ chiếu (bắt buộc với TPC)']
-  id_issue_date        date         [note: 'Ngày cấp']
+  id_issue_date        date         [note: 'Ngày cấp đầy đủ']
+  id_issue_year        smallint     [note: 'Năm cấp (migration 00011): giấy tờ chỉ ghi năm thì chỉ có cột này; có ngày cấp thì = năm của ngày cấp. TPC bắt buộc ngày cấp HOẶC năm cấp']
   id_issue_place       varchar(150) [note: 'Nơi cấp']
   permanent_address    varchar(255) [note: 'Nơi thường trú / địa chỉ']
   relationship_type_id bigint [ref: > relationship_types.id]

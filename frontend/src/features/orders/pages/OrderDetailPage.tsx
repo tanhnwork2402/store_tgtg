@@ -125,7 +125,7 @@ export default function OrderDetailPage() {
                     ['Ngày sinh', formatBirth(s.birth_date, s.birth_year)],
                     ['Giới tính', s.gender ? GENDER_LABEL[s.gender] : null],
                     [s.id_doc_type ? ID_DOC_LABEL[s.id_doc_type] : 'Giấy tờ', s.id_number],
-                    ['Ngày cấp', formatDate(s.id_issue_date)],
+                    ['Ngày cấp', formatBirth(s.id_issue_date, s.id_issue_year)],
                     ['Nơi cấp', s.id_issue_place],
                     ['Nơi thường trú', s.permanent_address],
                   ] as [string, ReactNode][])

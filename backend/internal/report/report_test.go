@@ -107,6 +107,39 @@ func TestSplitColumns(t *testing.T) {
 	}
 }
 
+// Lỗi cũ: cột phải dài hơn cột trái thì mất các dòng cuối của cột phải (mất NCC + hàng).
+func TestPairColumns_KeepsAllRows(t *testing.T) {
+	hdr := func(s string) []Cell { return []Cell{{Text: s, Span: 3}} }
+	item := func(s string) []Cell { return []Cell{{Text: s}, {}, {}} }
+	// Diễm, Đường cát | Hảo, Quạt nhựa, Vũ Minh, Yến nha đam (đúng như phiếu người dùng báo)
+	entries := [][]Cell{hdr("Diễm"), item("Đường cát"), hdr("Hảo"), item("Quạt nhựa"), hdr("Vũ Minh"), item("Yến nha đam")}
+	rows := pairColumns(splitColumns(entries))
+	var all []string
+	for _, r := range rows {
+		for _, c := range r.Cells {
+			if c.Text != "" {
+				all = append(all, c.Text)
+			}
+		}
+	}
+	if len(all) != len(entries) {
+		t.Fatalf("mất dòng khi chia 2 cột: %v", all)
+	}
+	for _, r := range rows {
+		if w := cellWidth(r.Cells); w != 6 {
+			t.Fatalf("mỗi dòng phải đủ 6 cột, có %d: %+v", w, r.Cells)
+		}
+	}
+}
+
+func cellWidth(cells []Cell) int {
+	n := 0
+	for _, c := range cells {
+		n += max(c.Span, 1)
+	}
+	return n
+}
+
 func TestPriceGroup(t *testing.T) {
 	p := func(v int64) *int64 { return &v }
 	cats := map[int64]categoryRow{

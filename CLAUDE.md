@@ -80,6 +80,7 @@ docs/      yeu-cau.md, database.dbml, kien-truc.md
 - Gói `internal/order`, chi tiết `docs/kien-truc.md` mục 3d. Số phiếu `TH|TPC-<mã đơn vị>-<năm>-<6 số>`, năm theo `order_date`.
 - Người lập chọn đơn vị của phiếu (mặc định đơn vị của mình); không đổi đơn vị sau khi lập.
 - Địa chỉ trên phiếu tổng hợp là của **người gửi**. Bắt buộc: TH người gửi (họ tên, địa chỉ, quan hệ), người nhận (họ tên, ngày/năm sinh); TPC thêm ngày sinh, giới tính, giấy tờ (số, ngày cấp, nơi cấp) của người gửi và địa chỉ, giới tính người nhận (số giam tuỳ chọn); dòng TPC bắt buộc nơi mua.
+- Ngày sinh (người gửi, người nhận) và ngày cấp giấy tờ: nhập ngày đầy đủ HOẶC chỉ năm, có nút lịch (`DateOrYearInput`); chỉ có năm thì lưu `birth_year` / `id_issue_year` (migration 00011), in ra năm.
 - Chỉ CAN_BO/ADMIN sửa phiếu (migration 00009 bỏ `order.update` của CHIEN_SI); sửa trong ngày lập (giờ VN, UTC+7). Huỷ được bất kỳ lúc nào (quyền `order.cancel`, bắt buộc lý do). Dòng cũ giữ nguyên giá lúc lập khi sửa.
 - In: phiếu TH theo mẫu "PHIẾU BÁN HÀNG" A5, 2 liên (Lưu / Giao người mua) trên A4 ngang; phiếu TPC theo mẫu TG9 A4 dọc (giai đoạn 6).
 

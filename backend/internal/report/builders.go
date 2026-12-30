@@ -29,7 +29,7 @@ type Request struct {
 	LocationID int64     // 0 = tất cả đơn vị
 	Type       string    // TH | TPC | ALL (tuỳ báo cáo)
 	Date       time.Time // ngày lập (bảng giá)
-	HideZero   bool      // ẩn hàng không bán (mẫu 11)
+	HideZero   bool      // ẩn hàng không bán (mẫu 1, 2 và 11)
 	UserName   string    // người đang xuất (tự điền chỗ ký "Người lập")
 
 	// Báo cáo doanh thu
@@ -289,7 +289,7 @@ func (s *Service) goodsSummary(ctx context.Context, cfg Config, req Request) (*D
 	if err != nil {
 		return nil, err
 	}
-	groups := groupedSales(sales, products, false, true)
+	groups := groupedSales(sales, products, false, !req.HideZero)
 
 	// danh sách phẳng: dòng tiêu đề NCC + dòng hàng, rồi chia đôi
 	var entries [][]Cell
@@ -305,17 +305,7 @@ func (s *Service) goodsSummary(ctx context.Context, cfg Config, req Request) (*D
 				{Text: Quantity(l.Qty, p.SmallUnit, p.LargeUnit, p.ConversionRate), Align: "center"}})
 		}
 	}
-	left, right := splitColumns(entries)
-	rows := make([]Row, 0, len(left))
-	for i := range left {
-		cells := append([]Cell{}, left[i]...)
-		if i < len(right) {
-			cells = append(cells, right[i]...)
-		} else {
-			cells = append(cells, Cell{}, Cell{}, Cell{})
-		}
-		rows = append(rows, Row{Cells: cells})
-	}
+	rows := pairColumns(splitColumns(entries))
 
 	title := "PHIẾU TỔNG HỢP HÀNG HÓA CĂN TIN"
 	if loc != nil {
@@ -340,7 +330,25 @@ func (s *Service) goodsSummary(ctx context.Context, cfg Config, req Request) (*D
 	}, nil
 }
 
-// splitColumns chia danh sách thành 2 nửa (trái nhiều hơn hoặc bằng phải);
+// pairColumns ghép 2 cột (mỗi ô gồm 3 cột con) thành các dòng bảng. Chạy tới hết cột DÀI HƠN
+// (cột phải có thể dài hơn khi dòng tiêu đề NCC bị đẩy sang phải), cột ngắn hơn để trống.
+func pairColumns(left, right [][]Cell) []Row {
+	n := max(len(left), len(right))
+	rows := make([]Row, 0, n)
+	side := func(col [][]Cell, i int) []Cell {
+		if i < len(col) {
+			return col[i]
+		}
+		return []Cell{{}, {}, {}}
+	}
+	for i := 0; i < n; i++ {
+		cells := append(append([]Cell{}, side(left, i)...), side(right, i)...)
+		rows = append(rows, Row{Cells: cells})
+	}
+	return rows
+}
+
+// splitColumns chia danh sách thành 2 nửa (thường trái nhiều hơn hoặc bằng phải);
 // không để dòng tiêu đề NCC nằm cuối cột trái (tách khỏi hàng của nó).
 func splitColumns(entries [][]Cell) (left, right [][]Cell) {
 	n := (len(entries) + 1) / 2

@@ -119,3 +119,84 @@ export function DateInput({
     </div>
   )
 }
+
+/**
+ * Ô "ngày đầy đủ HOẶC chỉ năm" (ngày sinh, ngày cấp giấy tờ): gõ "1/12/2002" hoặc "2002", hay bấm nút lịch để chọn ngày.
+ * Giá trị là đúng chữ người dùng gõ (schema đọc bằng parseBirth); chọn trên lịch thì điền dd/mm/yyyy.
+ * Chỉ có năm thì lịch mở sẵn ở tháng 1 của năm đó.
+ */
+export function DateOrYearInput({
+  id,
+  value,
+  onChange,
+  onBlur,
+  invalid,
+  max,
+  placeholder = 'dd/mm/yyyy hoặc yyyy',
+  className,
+}: {
+  id?: string
+  value: string
+  onChange: (text: string) => void
+  onBlur?: () => void
+  invalid?: boolean
+  max?: string
+  placeholder?: string
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const t = value.trim()
+  const iso = parseDateVi(t)
+  const selected = iso ? isoToDate(iso) : undefined
+  const yearOnly = /^\d{4}$/.test(t) ? Number(t) : null
+  const maxDate = max ? isoToDate(max) : undefined
+  const month = selected ?? (yearOnly && yearOnly >= 1900 && yearOnly <= 2100 ? new Date(yearOnly, 0) : maxDate)
+  return (
+    <div className={cn('relative', className)}>
+      <Input
+        id={id}
+        value={value}
+        inputMode="numeric"
+        placeholder={placeholder}
+        autoComplete="off"
+        aria-invalid={invalid || undefined}
+        className="pr-9 tabular-nums"
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+      />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground"
+            aria-label="Chọn ngày trên lịch"
+            tabIndex={-1}
+          >
+            <CalendarDays className="size-4" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="end">
+          <Calendar
+            mode="single"
+            locale={vi}
+            captionLayout="dropdown"
+            formatters={{ formatWeekdayName: (d) => (d.getDay() === 0 ? 'CN' : `T${d.getDay() + 1}`) }}
+            selected={selected}
+            defaultMonth={month}
+            startMonth={FIRST_MONTH}
+            endMonth={maxDate ?? LAST_MONTH}
+            disabled={maxDate ? { after: maxDate } : undefined}
+            onSelect={(d) => {
+              if (!d) return
+              onChange(formatDate(dateToIso(d)))
+              setOpen(false)
+            }}
+            autoFocus
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}

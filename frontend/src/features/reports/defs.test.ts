@@ -13,8 +13,12 @@ describe('báo cáo: tham số', () => {
   it('chỉ giữ tham số báo cáo dùng tới', () => {
     const all = { from: '2026-12-01', to: '2026-12-08', location_id: 2, type: '', date: '2026-12-27', hide_zero: true }
     expect(paramsFor(reportDef('price-list')!, all)).toEqual({ date: '2026-12-27', type: 'TH' })
-    expect(reportQuery(paramsFor(reportDef('goods-summary')!, all), 'pdf')).toBe(
+    expect(reportQuery(paramsFor(reportDef('purchase-proposal')!, all), 'pdf')).toBe(
       '?from=2026-12-01&to=2026-12-08&location_id=2&format=pdf',
+    )
+    // bảng kê hàng hoá căn tin có tuỳ chọn ẩn hàng không bán
+    expect(reportQuery(paramsFor(reportDef('goods-summary')!, all), 'pdf')).toBe(
+      '?from=2026-12-01&to=2026-12-08&location_id=2&hide_zero=1&format=pdf',
     )
   })
 

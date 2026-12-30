@@ -92,7 +92,7 @@ export function ReportFilters({ def, value: p, onChange, today }: Props) {
       {has('hide-zero') && (
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <Checkbox checked={!!p.hide_zero} onCheckedChange={(v) => onChange({ hide_zero: v === true })} />
-          Ẩn món không bán được
+          Ẩn hàng không bán được
         </label>
       )}
       {has('detail') && (

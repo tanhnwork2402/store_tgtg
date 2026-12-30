@@ -151,7 +151,7 @@ func ticketCooked(cfg Config, d *order.Detail) *Doc {
 		Block{Type: BlockFields, Fields: [][]Field{
 			{{Label: "Họ và tên người gửi", Value: snd.FullName, Width: 0.52}, {Label: "Ngày sinh", Value: birthText(snd.BirthYear, snd.BirthDate), Width: 0.26},
 				{Label: "Giới tính", Value: genderText(snd.Gender), Width: 0.22}},
-			{{Label: idLabel, Value: str(snd.IDNumber), Width: 0.42}, {Label: "Ngày cấp", Value: birthText(nil, snd.IDIssueDate), Width: 0.24},
+			{{Label: idLabel, Value: str(snd.IDNumber), Width: 0.42}, {Label: "Ngày cấp", Value: birthText(snd.IDIssueYear, snd.IDIssueDate), Width: 0.24},
 				{Label: "Nơi cấp", Value: str(snd.IDIssuePlace), Width: 0.34}},
 			{{Label: "Nơi thường trú", Value: str(snd.PermanentAddress), Width: 1}},
 			{{Label: "Quan hệ với người bị TG/TG được nhận quà", Value: snd.RelationshipText, Width: 1}},

@@ -61,6 +61,7 @@ type SenderInput struct {
 	IDDocType          string `json:"id_doc_type"`
 	IDNumber           string `json:"id_number"`
 	IDIssueDate        string `json:"id_issue_date"`
+	IDIssueYear        *int   `json:"id_issue_year"` // chỉ biết năm cấp
 	IDIssuePlace       string `json:"id_issue_place"`
 	PermanentAddress   string `json:"permanent_address"`
 	RelationshipTypeID *int64 `json:"relationship_type_id"`
@@ -96,6 +97,7 @@ type checked struct {
 	orderDate                Date
 	senderBirth, senderIssue *Date
 	senderBirthYear          *int
+	senderIssueYear          *int
 	detaineeBirth            *Date
 	detaineeBirthYear        *int
 }
@@ -129,7 +131,8 @@ func Validate(orderType string, in *Input, today Date) (checked, apperr.Fields) 
 	text(f, "sender.full_name", s.FullName, 150, true, "họ tên người gửi")
 	text(f, "sender.permanent_address", s.PermanentAddress, 255, true, "địa chỉ người gửi")
 	f.Check(s.RelationshipTypeID == nil || *s.RelationshipTypeID <= 0, "sender.relationship_type_id", "Chọn quan hệ với người nhận")
-	c.senderBirth, c.senderBirthYear = birth(f, "sender", s.BirthDate, s.BirthYear, tpc, tpc, today)
+	// Ngày sinh người gửi: TPC bắt buộc (ngày đầy đủ hoặc chỉ năm), TH tuỳ chọn.
+	c.senderBirth, c.senderBirthYear = dateOrYear(f, "sender.birth_date", "ngày sinh", s.BirthDate, s.BirthYear, tpc, today)
 	if tpc || s.Gender != "" {
 		f.Check(!validGender(s.Gender), "sender.gender", "Chọn giới tính")
 	}
@@ -142,16 +145,11 @@ func Validate(orderType string, in *Input, today Date) (checked, apperr.Fields) 
 		if s.IDNumber != "" && s.IDDocType != "PASSPORT" && s.IDDocType != "OTHER" && !isDigits(s.IDNumber) {
 			f["sender.id_number"] = "Số CCCD/CMND chỉ gồm chữ số"
 		}
-		if d, ok := date(f, "sender.id_issue_date", s.IDIssueDate, true, "ngày cấp"); ok {
-			if d.After(today.Time) {
-				f["sender.id_issue_date"] = "Ngày cấp không được sau hôm nay"
-			}
-			c.senderIssue = &d
-		}
+		c.senderIssue, c.senderIssueYear = dateOrYear(f, "sender.id_issue_date", "ngày cấp", s.IDIssueDate, s.IDIssueYear, true, today)
 		text(f, "sender.id_issue_place", s.IDIssuePlace, 150, true, "nơi cấp")
 	} else {
 		// Phiếu TH không dùng giấy tờ: bỏ qua dữ liệu thừa.
-		s.IDDocType, s.IDNumber, s.IDIssueDate, s.IDIssuePlace = "", "", "", ""
+		s.IDDocType, s.IDNumber, s.IDIssueDate, s.IDIssuePlace, s.IDIssueYear = "", "", "", "", nil
 	}
 
 	// Người nhận (người TGTG)
@@ -159,7 +157,7 @@ func Validate(orderType string, in *Input, today Date) (checked, apperr.Fields) 
 	d.FullName, d.Alias, d.PermanentAddress = clean(d.FullName), clean(d.Alias), clean(d.PermanentAddress)
 	d.Offense, d.DetentionNo, d.CellNo, d.Zone = clean(d.Offense), clean(d.DetentionNo), clean(d.CellNo), clean(d.Zone)
 	text(f, "detainee.full_name", d.FullName, 150, true, "họ tên người nhận")
-	c.detaineeBirth, c.detaineeBirthYear = birth(f, "detainee", d.BirthDate, d.BirthYear, true, false, today)
+	c.detaineeBirth, c.detaineeBirthYear = dateOrYear(f, "detainee.birth_date", "ngày sinh", d.BirthDate, d.BirthYear, true, today)
 	text(f, "detainee.alias", d.Alias, 150, false, "")
 	text(f, "detainee.permanent_address", d.PermanentAddress, 255, tpc, "nơi thường trú của người nhận")
 	text(f, "detainee.offense", d.Offense, 255, false, "")
@@ -186,35 +184,40 @@ func Validate(orderType string, in *Input, today Date) (checked, apperr.Fields) 
 	return c, f
 }
 
-// birth: ngày sinh đầy đủ hoặc chỉ năm sinh. Có ngày sinh thì năm sinh lấy theo ngày sinh.
-func birth(f apperr.Fields, prefix, dateStr string, year *int, required, needFullDate bool, today Date) (*Date, *int) {
-	if dateStr != "" {
-		d, ok := date(f, prefix+".birth_date", dateStr, false, "")
+// dateOrYear: ngày đầy đủ (dateStr "YYYY-MM-DD") HOẶC chỉ năm (year) - dùng cho ngày sinh, ngày cấp giấy tờ.
+// Có ngày thì năm lấy theo ngày. Lỗi ghi vào khoá field (ví dụ "sender.birth_date"); label là tên hiển thị ("ngày sinh").
+func dateOrYear(f apperr.Fields, field, label, dateStr string, year *int, required bool, today Date) (*Date, *int) {
+	if strings.TrimSpace(dateStr) != "" {
+		d, ok := date(f, field, dateStr, false, "")
 		if !ok {
 			return nil, nil
 		}
 		if d.After(today.Time) || d.Year() < 1900 {
-			f[prefix+".birth_date"] = "Ngày sinh không hợp lệ"
+			f[field] = capitalize(label) + " không hợp lệ"
 			return nil, nil
 		}
 		y := d.Year()
 		return &d, &y
 	}
-	if needFullDate {
-		f[prefix+".birth_date"] = "Vui lòng nhập ngày sinh (ngày/tháng/năm)"
-		return nil, nil
-	}
 	if year == nil || *year == 0 {
 		if required {
-			f[prefix+".birth_date"] = "Vui lòng nhập ngày sinh hoặc năm sinh"
+			f[field] = "Vui lòng nhập " + label + " (ngày/tháng/năm hoặc chỉ năm)"
 		}
 		return nil, nil
 	}
 	if *year < 1900 || *year > today.Year() {
-		f[prefix+".birth_date"] = "Năm sinh không hợp lệ"
+		f[field] = "Năm không hợp lệ"
 		return nil, nil
 	}
 	return nil, year
+}
+
+func capitalize(s string) string {
+	r := []rune(s)
+	if len(r) == 0 {
+		return s
+	}
+	return strings.ToUpper(string(r[0])) + string(r[1:])
 }
 
 func date(f apperr.Fields, field, s string, required bool, label string) (Date, bool) {

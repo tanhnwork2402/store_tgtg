@@ -100,6 +100,7 @@ type Sender struct {
 	IDDocType          *string `gorm:"column:id_doc_type" json:"id_doc_type"`
 	IDNumber           *string `gorm:"column:id_number" json:"id_number"`
 	IDIssueDate        *Date   `gorm:"column:id_issue_date" json:"id_issue_date"`
+	IDIssueYear        *int    `gorm:"column:id_issue_year" json:"id_issue_year"`
 	IDIssuePlace       *string `gorm:"column:id_issue_place" json:"id_issue_place"`
 	PermanentAddress   *string `json:"permanent_address"`
 	RelationshipTypeID *int64  `json:"relationship_type_id"`
