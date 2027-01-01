@@ -6,6 +6,7 @@ Người dùng viết tiếng Việt: trả lời, giải thích và comment qua
 ## Tài liệu bắt buộc đọc trước khi code
 - `docs/yeu-cau.md`: yêu cầu nghiệp vụ đầy đủ + các quyết định đã chốt với người dùng.
 - `docs/database.dbml`: thiết kế CSDL (nguồn sự thật cho schema). Mọi thay đổi bảng phải sửa file này TRƯỚC, rồi mới viết migration.
+- `docs/huong-dan-phat-trien.md`: hướng dẫn phát triển đầy đủ (kiến trúc, CSDL, backend, frontend, triển khai offline/online) để học và tra cứu.
 
 ## Công nghệ
 - Backend: Go (module `tgtg-sales`), router Gin (hoặc chi), truy cập DB bằng GORM (driver `gorm.io/driver/postgres`, bên dưới là pgx) cho CRUD; truy vấn phức tạp (báo cáo, sinh số phiếu) dùng SQL thuần qua `db.Raw/Exec`. Schema do migration SQL nhúng bằng `embed` (goose) quản lý, **KHÔNG dùng `AutoMigrate`**. GORM bị chặn `Delete()` bằng callback toàn cục.

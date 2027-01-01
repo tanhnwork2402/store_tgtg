@@ -1,6 +1,7 @@
 # Kiến trúc và quy ước code
 
 Tài liệu cho người bảo trì / phát triển tiếp. Đọc cùng `CLAUDE.md` (quy tắc bắt buộc) và `docs/database.dbml` (thiết kế CSDL).
+Hướng dẫn học từ đầu đến cuối (giải thích lý do, xây lại theo giai đoạn, triển khai offline / online): `docs/huong-dan-phat-trien.md`.
 
 ## 1. Tổng quan
 
